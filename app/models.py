@@ -1,0 +1,87 @@
+"""SQLAlchemy ORM models for Kanak Traders Phase 1."""
+
+from __future__ import annotations
+
+from datetime import date, datetime
+from decimal import Decimal
+from typing import List
+
+from sqlalchemy import Date, DateTime, ForeignKey, Integer, Numeric, String, func
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.db import Base
+
+
+class Item(Base):
+    __tablename__ = "items"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    item_code: Mapped[str] = mapped_column(String(32), unique=True, nullable=False, index=True)
+    item_name: Mapped[str] = mapped_column(String(150), nullable=False, index=True)
+    unit: Mapped[str] = mapped_column(String(32), nullable=False, default="PCS")
+    sale_rate: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False, default=Decimal("0.00"))
+    purchase_rate: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False, default=Decimal("0.00"))
+    opening_stock: Mapped[Decimal] = mapped_column(Numeric(12, 3), nullable=False, default=Decimal("0.000"))
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), onupdate=func.now())
+
+
+class Party(Base):
+    __tablename__ = "parties"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    party_code: Mapped[str] = mapped_column(String(32), unique=True, nullable=False, index=True)
+    party_name: Mapped[str] = mapped_column(String(150), nullable=False, index=True)
+    address: Mapped[str] = mapped_column(String(255), nullable=False, default="")
+    city_state: Mapped[str] = mapped_column(String(120), nullable=False, default="")
+    mobile: Mapped[str] = mapped_column(String(20), nullable=False, default="")
+    gstin: Mapped[str] = mapped_column(String(20), nullable=False, default="")
+    opening_balance: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
+    party_type: Mapped[str] = mapped_column(String(32), nullable=False, default="Customer")
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), onupdate=func.now())
+
+
+class Sale(Base):
+    __tablename__ = "sales"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    bill_no: Mapped[str] = mapped_column(String(32), unique=True, nullable=False, index=True)
+    bill_date: Mapped[date] = mapped_column(Date, nullable=False, index=True)
+    party_id: Mapped[int] = mapped_column(Integer, ForeignKey("parties.id", ondelete="RESTRICT"), nullable=False)
+    party_name: Mapped[str] = mapped_column(String(150), nullable=False)
+    party_address: Mapped[str] = mapped_column(String(255), nullable=False, default="")
+    party_mobile: Mapped[str] = mapped_column(String(20), nullable=False, default="")
+    party_gstin: Mapped[str] = mapped_column(String(20), nullable=False, default="")
+    payment_mode: Mapped[str] = mapped_column(String(32), nullable=False, default="Cash")
+    remarks: Mapped[str] = mapped_column(String(255), nullable=False, default="")
+    total_qty: Mapped[Decimal] = mapped_column(Numeric(12, 3), nullable=False, default=Decimal("0.000"))
+    sub_total: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
+    discount_amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
+    other_charges: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
+    net_total: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), onupdate=func.now())
+
+    items: Mapped[List["SaleItem"]] = relationship(
+        "SaleItem",
+        back_populates="sale",
+        cascade="all, delete-orphan",
+        order_by="SaleItem.s_no",
+    )
+
+
+class SaleItem(Base):
+    __tablename__ = "sale_items"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    sale_id: Mapped[int] = mapped_column(Integer, ForeignKey("sales.id", ondelete="CASCADE"), nullable=False)
+    s_no: Mapped[int] = mapped_column(Integer, nullable=False)
+    item_id: Mapped[int] = mapped_column(Integer, ForeignKey("items.id", ondelete="RESTRICT"), nullable=False)
+    item_name: Mapped[str] = mapped_column(String(150), nullable=False)
+    unit: Mapped[str] = mapped_column(String(32), nullable=False, default="PCS")
+    qty: Mapped[Decimal] = mapped_column(Numeric(12, 3), nullable=False, default=Decimal("0.000"))
+    rate: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False, default=Decimal("0.00"))
+    amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
+
+    sale: Mapped[Sale] = relationship("Sale", back_populates="items")

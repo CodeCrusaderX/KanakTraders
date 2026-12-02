@@ -1,0 +1,24 @@
+# Python / Virtual Environment
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Build & Packaging
+build/
+dist/
+*.spec.bak
+
+# Local Databases & Generated Reports
+*.db
+*.sqlite
+*.sqlite3
+KanakTraders/Reports/*.pdf
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

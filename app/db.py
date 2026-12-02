@@ -1,0 +1,88 @@
+"""Database configuration and SQLAlchemy session management."""
+
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+from typing import Generator
+
+from sqlalchemy import create_engine, text
+from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+OUTPUT_DIR = BASE_DIR / "KanakTraders"
+DB_DIR = OUTPUT_DIR / "Database"
+REPORTS_DIR = OUTPUT_DIR / "Reports"
+CONFIG_PATH = DB_DIR / "db_config.json"
+
+DB_DIR.mkdir(parents=True, exist_ok=True)
+REPORTS_DIR.mkdir(parents=True, exist_ok=True)
+
+
+class Base(DeclarativeBase):
+    """Base class for all SQLAlchemy ORM models."""
+
+
+def _load_db_config() -> dict:
+    if CONFIG_PATH.exists():
+        with CONFIG_PATH.open("r", encoding="utf-8") as f:
+            return json.load(f)
+    return {
+        "dialect": "mysql",
+        "host": "127.0.0.1",
+        "port": 3306,
+        "user": "root",
+        "password": "",
+        "database": "kanak_traders",
+        "sqlite_fallback": True,
+        "sqlite_path": "kanak_traders.db",
+    }
+
+
+def _build_engine():
+    env_url = os.environ.get("KANAK_DB_URL")
+    if env_url:
+        connect_args = {"check_same_thread": False} if env_url.startswith("sqlite") else {}
+        return create_engine(env_url, pool_pre_ping=True, connect_args=connect_args)
+
+    cfg = _load_db_config()
+    if cfg.get("dialect", "mysql") == "mysql":
+        user = cfg.get("user", "root")
+        password = cfg.get("password", "")
+        host = cfg.get("host", "127.0.0.1")
+        port = cfg.get("port", 3306)
+        database = cfg.get("database", "kanak_traders")
+        mysql_url = f"mysql+pymysql://{user}:{password}@{host}:{port}/{database}?charset=utf8mb4"
+        try:
+            engine = create_engine(mysql_url, pool_pre_ping=True)
+            with engine.connect() as conn:
+                conn.execute(text("SELECT 1"))
+            return engine
+        except Exception:
+            if not cfg.get("sqlite_fallback", True):
+                raise
+
+    sqlite_file = DB_DIR / cfg.get("sqlite_path", "kanak_traders.db")
+    sqlite_url = f"sqlite:///{sqlite_file}"
+    return create_engine(sqlite_url, connect_args={"check_same_thread": False})
+
+
+engine = _build_engine()
+SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+
+
+def init_tables() -> None:
+    """Create all database tables if they do not exist."""
+    from app import models  # noqa: F401
+
+    Base.metadata.create_all(bind=engine)
+
+
+def get_db() -> Generator[Session, None, None]:
+    """FastAPI dependency yielding a database session."""
+    db = SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
