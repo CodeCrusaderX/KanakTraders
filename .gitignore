@@ -22,3 +22,8 @@ KanakTraders/Reports/*.pdf
 Thumbs.db
 .vscode/
 .idea/
+
+# Reference Design Images
+FormDesignImages/
+*.heic
+*.HEIC
