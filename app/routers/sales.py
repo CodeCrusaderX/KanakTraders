@@ -1,23 +1,23 @@
-"""Sale Form API router including Delivery Challan and Challan Rate PDFs."""
+"""Sale Form API blueprint including Delivery Challan and Challan Rate PDFs."""
 
 from __future__ import annotations
 
 from datetime import date
 from decimal import Decimal
-from typing import List, Literal, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
-from fastapi.responses import FileResponse
+from flask import Blueprint, jsonify, request, send_file
 from sqlalchemy import or_
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import joinedload
 
-from app.db import get_db
 from app.models import Party, Sale, SaleItem
+from app.routers._helpers import ApiError, get_db_session, validate_body
 from app.schemas import SaleCreate, SaleOut, SaleUpdate
 from app.services.pdf_service import generate_report_pdf, generate_sale_pdf
 
-router = APIRouter(prefix="/api/sales", tags=["Sales"])
+bp = Blueprint("sales", __name__, url_prefix="/api/sales")
+
+VALID_SALE_PDF_MODES = {"delivery_challan", "challan_rate", "d_challan", "rate_bill"}
 
 
 def _compute_totals(payload: SaleCreate | SaleUpdate) -> tuple[Decimal, Decimal, Decimal, list[SaleItem]]:
@@ -47,42 +47,47 @@ def _compute_totals(payload: SaleCreate | SaleUpdate) -> tuple[Decimal, Decimal,
     return total_qty, sub_total, net_total, line_models
 
 
-@router.get("/next-bill-no")
-def get_next_bill_no(db: Session = Depends(get_db)) -> dict:
+@bp.get("/next-bill-no")
+def get_next_bill_no():
+    db = get_db_session()
     last_sale = db.query(Sale).order_by(Sale.id.desc()).first()
     next_num = (last_sale.id + 1) if last_sale else 1
-    return {"next_bill_no": f"KT-{next_num:04d}"}
+    return jsonify({"next_bill_no": f"KT-{next_num:04d}"})
 
 
-@router.get("", response_model=List[SaleOut])
-def list_sales(
-    q: Optional[str] = Query(default=None),
-    date_from: Optional[date] = Query(default=None),
-    date_to: Optional[date] = Query(default=None),
-    party_id: Optional[int] = Query(default=None),
-    db: Session = Depends(get_db),
-):
+@bp.get("")
+def list_sales():
+    db = get_db_session()
+    q = request.args.get("q")
+    date_from = request.args.get("date_from")
+    date_to = request.args.get("date_to")
+    party_id = request.args.get("party_id", type=int)
+
     query = db.query(Sale).options(joinedload(Sale.items))
     if q and q.strip():
         term = f"%{q.strip()}%"
         query = query.filter(or_(Sale.bill_no.ilike(term), Sale.party_name.ilike(term)))
     if date_from:
-        query = query.filter(Sale.bill_date >= date_from)
+        query = query.filter(Sale.bill_date >= date.fromisoformat(date_from))
     if date_to:
-        query = query.filter(Sale.bill_date <= date_to)
+        query = query.filter(Sale.bill_date <= date.fromisoformat(date_to))
     if party_id:
         query = query.filter(Sale.party_id == party_id)
-    return query.order_by(Sale.id.desc()).all()
+    rows = query.order_by(Sale.id.desc()).all()
+    return jsonify([SaleOut.model_validate(r).model_dump(mode="json") for r in rows])
 
 
-@router.get("/report/pdf")
-def download_sale_report_pdf(
-    q: Optional[str] = Query(default=None),
-    date_from: Optional[date] = Query(default=None),
-    date_to: Optional[date] = Query(default=None),
-    party_id: Optional[int] = Query(default=None),
-    db: Session = Depends(get_db),
-):
+@bp.get("/report/pdf")
+def download_sale_report_pdf():
+    db = get_db_session()
+    q = request.args.get("q")
+    date_from_str = request.args.get("date_from")
+    date_to_str = request.args.get("date_to")
+    party_id = request.args.get("party_id", type=int)
+
+    date_from = date.fromisoformat(date_from_str) if date_from_str else None
+    date_to = date.fromisoformat(date_to_str) if date_to_str else None
+
     query = db.query(Sale)
     if q and q.strip():
         term = f"%{q.strip()}%"
@@ -95,22 +100,30 @@ def download_sale_report_pdf(
         query = query.filter(Sale.party_id == party_id)
     rows = query.order_by(Sale.bill_date.asc(), Sale.id.asc()).all()
     pdf_path = generate_report_pdf("Sale Report", rows, date_from=date_from, date_to=date_to)
-    return FileResponse(path=str(pdf_path), media_type="application/pdf", filename=pdf_path.name)
+    return send_file(
+        str(pdf_path),
+        mimetype="application/pdf",
+        as_attachment=True,
+        download_name=pdf_path.name,
+    )
 
 
-@router.get("/{sale_id}", response_model=SaleOut)
-def get_sale(sale_id: int, db: Session = Depends(get_db)):
+@bp.get("/<int:sale_id>")
+def get_sale(sale_id: int):
+    db = get_db_session()
     sale = db.query(Sale).options(joinedload(Sale.items)).filter(Sale.id == sale_id).first()
     if not sale:
-        raise HTTPException(status_code=404, detail="Sale bill not found")
-    return sale
+        raise ApiError(404, "Sale bill not found")
+    return jsonify(SaleOut.model_validate(sale).model_dump(mode="json"))
 
 
-@router.post("", response_model=SaleOut, status_code=status.HTTP_201_CREATED)
-def create_sale(payload: SaleCreate, db: Session = Depends(get_db)):
+@bp.post("")
+def create_sale():
+    db = get_db_session()
+    payload = validate_body(SaleCreate)
     party = db.query(Party).filter(Party.id == payload.party_id).first()
     if not party:
-        raise HTTPException(status_code=404, detail="Selected party not found")
+        raise ApiError(404, "Selected party not found")
 
     total_qty, sub_total, net_total, line_models = _compute_totals(payload)
     sale = Sale(
@@ -137,18 +150,21 @@ def create_sale(payload: SaleCreate, db: Session = Depends(get_db)):
     try:
         db.commit()
         db.refresh(sale)
-    except IntegrityError:
+    except IntegrityError as exc:
         db.rollback()
-        raise HTTPException(status_code=409, detail=f"Bill No '{payload.bill_no}' already exists")
-    return db.query(Sale).options(joinedload(Sale.items)).filter(Sale.id == sale.id).first()
+        raise ApiError(409, f"Bill No '{payload.bill_no}' already exists") from exc
+    created = db.query(Sale).options(joinedload(Sale.items)).filter(Sale.id == sale.id).first()
+    return jsonify(SaleOut.model_validate(created).model_dump(mode="json")), 201
 
 
-@router.put("/{sale_id}", response_model=SaleOut)
-def update_sale(sale_id: int, payload: SaleUpdate, db: Session = Depends(get_db)):
+@bp.put("/<int:sale_id>")
+def update_sale(sale_id: int):
+    db = get_db_session()
     sale = db.query(Sale).options(joinedload(Sale.items)).filter(Sale.id == sale_id).first()
     if not sale:
-        raise HTTPException(status_code=404, detail="Sale bill not found")
+        raise ApiError(404, "Sale bill not found")
 
+    payload = validate_body(SaleUpdate)
     total_qty, sub_total, net_total, line_models = _compute_totals(payload)
     sale.bill_no = payload.bill_no.strip()
     sale.bill_date = payload.bill_date
@@ -174,33 +190,36 @@ def update_sale(sale_id: int, payload: SaleUpdate, db: Session = Depends(get_db)
 
     try:
         db.commit()
-    except IntegrityError:
+    except IntegrityError as exc:
         db.rollback()
-        raise HTTPException(status_code=409, detail=f"Bill No '{payload.bill_no}' already exists")
-    return db.query(Sale).options(joinedload(Sale.items)).filter(Sale.id == sale.id).first()
+        raise ApiError(409, f"Bill No '{payload.bill_no}' already exists") from exc
+    updated = db.query(Sale).options(joinedload(Sale.items)).filter(Sale.id == sale.id).first()
+    return jsonify(SaleOut.model_validate(updated).model_dump(mode="json"))
 
 
-@router.delete("/{sale_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_sale(sale_id: int, db: Session = Depends(get_db)):
+@bp.delete("/<int:sale_id>")
+def delete_sale(sale_id: int):
+    db = get_db_session()
     sale = db.query(Sale).filter(Sale.id == sale_id).first()
     if not sale:
-        raise HTTPException(status_code=404, detail="Sale bill not found")
+        raise ApiError(404, "Sale bill not found")
     db.delete(sale)
     db.commit()
+    return "", 204
 
 
-@router.get("/{sale_id}/pdf/{mode}")
-def download_sale_pdf(
-    sale_id: int,
-    mode: Literal["delivery_challan", "challan_rate", "d_challan", "rate_bill"],
-    db: Session = Depends(get_db),
-):
+@bp.get("/<int:sale_id>/pdf/<string:mode>")
+def download_sale_pdf(sale_id: int, mode: str):
+    if mode not in VALID_SALE_PDF_MODES:
+        raise ApiError(422, f"Invalid PDF mode '{mode}'")
+    db = get_db_session()
     sale = db.query(Sale).options(joinedload(Sale.items)).filter(Sale.id == sale_id).first()
     if not sale:
-        raise HTTPException(status_code=404, detail="Sale bill not found")
+        raise ApiError(404, "Sale bill not found")
     pdf_path = generate_sale_pdf(sale, mode)
-    return FileResponse(
-        path=str(pdf_path),
-        media_type="application/pdf",
-        filename=pdf_path.name,
+    return send_file(
+        str(pdf_path),
+        mimetype="application/pdf",
+        as_attachment=True,
+        download_name=pdf_path.name,
     )

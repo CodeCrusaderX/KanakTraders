@@ -1,85 +1,68 @@
-"""FastAPI entry point and dual-mode (Desktop PyWebView / Browser Server) launcher."""
+"""Flask entry point for Kanak Traders (WSGI-native for PythonAnywhere & local dev)."""
 
 from __future__ import annotations
 
 import os
 import sys
-import threading
-import time
-import webbrowser
-from contextlib import asynccontextmanager
 from pathlib import Path
 
-import uvicorn
-from fastapi import FastAPI
-from fastapi.responses import FileResponse
-from fastapi.staticfiles import StaticFiles
+from flask import Flask, g, jsonify, send_file, send_from_directory
 
 from app.db import init_tables
 from app.routers import items, parties, payments, purchases, receipts, sales
+from app.routers._helpers import ApiError
 
 if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
     STATIC_DIR = Path(sys._MEIPASS) / "app" / "static"  # type: ignore[attr-defined]
 else:
     STATIC_DIR = Path(__file__).resolve().parent / "static"
 
+REPORTS_DIR = Path(__file__).resolve().parent.parent / "Reports"
 
-@asynccontextmanager
-async def lifespan(_app: FastAPI):
-    init_tables()
-    yield
+app = Flask(
+    __name__,
+    static_folder=str(STATIC_DIR),
+    static_url_path="/static",
+)
+
+init_tables()
+
+app.register_blueprint(items.bp)
+app.register_blueprint(parties.bp)
+app.register_blueprint(sales.bp)
+app.register_blueprint(purchases.bp)
+app.register_blueprint(receipts.bp)
+app.register_blueprint(payments.bp)
 
 
-app = FastAPI(title="Kanak Traders", version="1.0.0", lifespan=lifespan)
-app.include_router(items.router)
-app.include_router(parties.router)
-app.include_router(sales.router)
-app.include_router(purchases.router)
-app.include_router(receipts.router)
-app.include_router(payments.router)
+@app.teardown_appcontext
+def close_db_session(_exc=None) -> None:
+    db = g.pop("db", None)
+    if db is not None:
+        db.close()
 
-if STATIC_DIR.exists():
-    app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+
+@app.errorhandler(ApiError)
+def handle_api_error(err: ApiError):
+    return jsonify({"detail": err.detail}), err.status_code
 
 
 @app.get("/api/health")
-def health_check() -> dict:
-    return {"status": "ok", "app": "Kanak Traders"}
+def health_check():
+    return jsonify({"status": "ok", "app": "Kanak Traders"})
 
 
 @app.get("/")
 def serve_index():
-    return FileResponse(str(STATIC_DIR / "index.html"))
+    return send_file(str(STATIC_DIR / "index.html"))
 
 
-def run_desktop() -> None:
-    """Launch FastAPI in a background thread and open PyWebView (or default browser)."""
-    host = "127.0.0.1"
-    port = int(os.environ.get("KANAK_PORT", "8765"))
-    url = f"http://{host}:{port}"
-
-    server_thread = threading.Thread(
-        target=uvicorn.run,
-        args=(app,),
-        kwargs={"host": host, "port": port, "log_level": "warning"},
-        daemon=True,
-    )
-    server_thread.start()
-    time.sleep(0.8)
-
-    try:
-        import webview  # type: ignore
-
-        webview.create_window("Kanak Traders — Business Management", url, width=1280, height=820)
-        webview.start()
-    except Exception:
-        webbrowser.open(url)
-        try:
-            while True:
-                time.sleep(1)
-        except KeyboardInterrupt:
-            pass
+@app.get("/api/reports/<path:filename>")
+def serve_report(filename: str):
+    return send_from_directory(str(REPORTS_DIR), filename, mimetype="application/pdf")
 
 
 if __name__ == "__main__":
-    run_desktop()
+    host = os.environ.get("KANAK_HOST", "127.0.0.1")
+    port = int(os.environ.get("KANAK_PORT", "8765"))
+    app.run(host=host, port=port, debug=False)

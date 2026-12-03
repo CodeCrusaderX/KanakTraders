@@ -1,106 +1,113 @@
-"""Payment Entry API router."""
+"""Payment Entry API blueprint."""
 
 from __future__ import annotations
 
 from datetime import date
-from typing import List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
-from fastapi.responses import FileResponse
+from flask import Blueprint, jsonify, request, send_file
 from sqlalchemy import or_
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
 
-from app.db import get_db
 from app.models import Party, Payment
+from app.routers._helpers import ApiError, get_db_session, validate_body
 from app.schemas import PaymentCreate, PaymentOut, PaymentUpdate
 from app.services.pdf_service import generate_voucher_pdf
 
-router = APIRouter(prefix="/api/payments", tags=["Payments"])
+bp = Blueprint("payments", __name__, url_prefix="/api/payments")
 
 
-@router.get("/next-no")
-def get_next_payment_no(db: Session = Depends(get_db)) -> dict:
+@bp.get("/next-no")
+def get_next_payment_no():
+    db = get_db_session()
     last_row = db.query(Payment).order_by(Payment.id.desc()).first()
     next_num = (last_row.id + 1) if last_row else 1
-    return {"next_no": f"PAY-{next_num:04d}"}
+    return jsonify({"next_no": f"PAY-{next_num:04d}"})
 
 
-@router.get("", response_model=List[PaymentOut])
-def list_payments(
-    q: Optional[str] = Query(default=None),
-    date_from: Optional[date] = Query(default=None),
-    date_to: Optional[date] = Query(default=None),
-    party_id: Optional[int] = Query(default=None),
-    db: Session = Depends(get_db),
-):
+@bp.get("")
+def list_payments():
+    db = get_db_session()
+    q = request.args.get("q")
+    date_from = request.args.get("date_from")
+    date_to = request.args.get("date_to")
+    party_id = request.args.get("party_id", type=int)
+
     query = db.query(Payment)
     if q and q.strip():
         term = f"%{q.strip()}%"
         query = query.filter(or_(Payment.payment_no.ilike(term), Payment.party_name.ilike(term)))
     if date_from:
-        query = query.filter(Payment.payment_date >= date_from)
+        query = query.filter(Payment.payment_date >= date.fromisoformat(date_from))
     if date_to:
-        query = query.filter(Payment.payment_date <= date_to)
+        query = query.filter(Payment.payment_date <= date.fromisoformat(date_to))
     if party_id:
         query = query.filter(Payment.party_id == party_id)
-    return query.order_by(Payment.id.desc()).all()
+    rows = query.order_by(Payment.id.desc()).all()
+    return jsonify([PaymentOut.model_validate(r).model_dump(mode="json") for r in rows])
 
 
-@router.get("/{payment_id}", response_model=PaymentOut)
-def get_payment(payment_id: int, db: Session = Depends(get_db)):
+@bp.get("/<int:payment_id>")
+def get_payment(payment_id: int):
+    db = get_db_session()
     row = db.query(Payment).filter(Payment.id == payment_id).first()
     if not row:
-        raise HTTPException(status_code=404, detail="Payment not found")
-    return row
+        raise ApiError(404, "Payment not found")
+    return jsonify(PaymentOut.model_validate(row).model_dump(mode="json"))
 
 
-@router.post("", response_model=PaymentOut, status_code=status.HTTP_201_CREATED)
-def create_payment(payload: PaymentCreate, db: Session = Depends(get_db)):
+@bp.post("")
+def create_payment():
+    db = get_db_session()
+    payload = validate_body(PaymentCreate)
     party = db.query(Party).filter(Party.id == payload.party_id).first()
     if not party:
-        raise HTTPException(status_code=404, detail="Selected party not found")
+        raise ApiError(404, "Selected party not found")
     row = Payment(**payload.model_dump())
     db.add(row)
     try:
         db.commit()
         db.refresh(row)
-    except IntegrityError:
+    except IntegrityError as exc:
         db.rollback()
-        raise HTTPException(status_code=409, detail=f"Payment No '{payload.payment_no}' already exists")
-    return row
+        raise ApiError(409, f"Payment No '{payload.payment_no}' already exists") from exc
+    return jsonify(PaymentOut.model_validate(row).model_dump(mode="json")), 201
 
 
-@router.put("/{payment_id}", response_model=PaymentOut)
-def update_payment(payment_id: int, payload: PaymentUpdate, db: Session = Depends(get_db)):
+@bp.put("/<int:payment_id>")
+def update_payment(payment_id: int):
+    db = get_db_session()
     row = db.query(Payment).filter(Payment.id == payment_id).first()
     if not row:
-        raise HTTPException(status_code=404, detail="Payment not found")
+        raise ApiError(404, "Payment not found")
+    payload = validate_body(PaymentUpdate)
     for field, value in payload.model_dump().items():
         setattr(row, field, value)
     try:
         db.commit()
         db.refresh(row)
-    except IntegrityError:
+    except IntegrityError as exc:
         db.rollback()
-        raise HTTPException(status_code=409, detail=f"Payment No '{payload.payment_no}' already exists")
-    return row
+        raise ApiError(409, f"Payment No '{payload.payment_no}' already exists") from exc
+    return jsonify(PaymentOut.model_validate(row).model_dump(mode="json"))
 
 
-@router.delete("/{payment_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_payment(payment_id: int, db: Session = Depends(get_db)):
+@bp.delete("/<int:payment_id>")
+def delete_payment(payment_id: int):
+    db = get_db_session()
     row = db.query(Payment).filter(Payment.id == payment_id).first()
     if not row:
-        raise HTTPException(status_code=404, detail="Payment not found")
+        raise ApiError(404, "Payment not found")
     db.delete(row)
     db.commit()
+    return "", 204
 
 
-@router.get("/{payment_id}/pdf")
-def download_payment_pdf(payment_id: int, db: Session = Depends(get_db)):
+@bp.get("/<int:payment_id>/pdf")
+def download_payment_pdf(payment_id: int):
+    db = get_db_session()
     row = db.query(Payment).filter(Payment.id == payment_id).first()
     if not row:
-        raise HTTPException(status_code=404, detail="Payment not found")
+        raise ApiError(404, "Payment not found")
     pdf_path = generate_voucher_pdf(
         "Payment Voucher",
         row.payment_no,
@@ -110,4 +117,9 @@ def download_payment_pdf(payment_id: int, db: Session = Depends(get_db)):
         row.payment_mode,
         row.remark,
     )
-    return FileResponse(path=str(pdf_path), media_type="application/pdf", filename=pdf_path.name)
+    return send_file(
+        str(pdf_path),
+        mimetype="application/pdf",
+        as_attachment=True,
+        download_name=pdf_path.name,
+    )

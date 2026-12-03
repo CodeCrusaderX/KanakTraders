@@ -1,106 +1,113 @@
-"""Receipt Entry API router."""
+"""Receipt Entry API blueprint."""
 
 from __future__ import annotations
 
 from datetime import date
-from typing import List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
-from fastapi.responses import FileResponse
+from flask import Blueprint, jsonify, request, send_file
 from sqlalchemy import or_
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
 
-from app.db import get_db
 from app.models import Party, Receipt
+from app.routers._helpers import ApiError, get_db_session, validate_body
 from app.schemas import ReceiptCreate, ReceiptOut, ReceiptUpdate
 from app.services.pdf_service import generate_voucher_pdf
 
-router = APIRouter(prefix="/api/receipts", tags=["Receipts"])
+bp = Blueprint("receipts", __name__, url_prefix="/api/receipts")
 
 
-@router.get("/next-no")
-def get_next_receipt_no(db: Session = Depends(get_db)) -> dict:
+@bp.get("/next-no")
+def get_next_receipt_no():
+    db = get_db_session()
     last_row = db.query(Receipt).order_by(Receipt.id.desc()).first()
     next_num = (last_row.id + 1) if last_row else 1
-    return {"next_no": f"REC-{next_num:04d}"}
+    return jsonify({"next_no": f"REC-{next_num:04d}"})
 
 
-@router.get("", response_model=List[ReceiptOut])
-def list_receipts(
-    q: Optional[str] = Query(default=None),
-    date_from: Optional[date] = Query(default=None),
-    date_to: Optional[date] = Query(default=None),
-    party_id: Optional[int] = Query(default=None),
-    db: Session = Depends(get_db),
-):
+@bp.get("")
+def list_receipts():
+    db = get_db_session()
+    q = request.args.get("q")
+    date_from = request.args.get("date_from")
+    date_to = request.args.get("date_to")
+    party_id = request.args.get("party_id", type=int)
+
     query = db.query(Receipt)
     if q and q.strip():
         term = f"%{q.strip()}%"
         query = query.filter(or_(Receipt.receipt_no.ilike(term), Receipt.party_name.ilike(term)))
     if date_from:
-        query = query.filter(Receipt.receipt_date >= date_from)
+        query = query.filter(Receipt.receipt_date >= date.fromisoformat(date_from))
     if date_to:
-        query = query.filter(Receipt.receipt_date <= date_to)
+        query = query.filter(Receipt.receipt_date <= date.fromisoformat(date_to))
     if party_id:
         query = query.filter(Receipt.party_id == party_id)
-    return query.order_by(Receipt.id.desc()).all()
+    rows = query.order_by(Receipt.id.desc()).all()
+    return jsonify([ReceiptOut.model_validate(r).model_dump(mode="json") for r in rows])
 
 
-@router.get("/{receipt_id}", response_model=ReceiptOut)
-def get_receipt(receipt_id: int, db: Session = Depends(get_db)):
+@bp.get("/<int:receipt_id>")
+def get_receipt(receipt_id: int):
+    db = get_db_session()
     row = db.query(Receipt).filter(Receipt.id == receipt_id).first()
     if not row:
-        raise HTTPException(status_code=404, detail="Receipt not found")
-    return row
+        raise ApiError(404, "Receipt not found")
+    return jsonify(ReceiptOut.model_validate(row).model_dump(mode="json"))
 
 
-@router.post("", response_model=ReceiptOut, status_code=status.HTTP_201_CREATED)
-def create_receipt(payload: ReceiptCreate, db: Session = Depends(get_db)):
+@bp.post("")
+def create_receipt():
+    db = get_db_session()
+    payload = validate_body(ReceiptCreate)
     party = db.query(Party).filter(Party.id == payload.party_id).first()
     if not party:
-        raise HTTPException(status_code=404, detail="Selected party not found")
+        raise ApiError(404, "Selected party not found")
     row = Receipt(**payload.model_dump())
     db.add(row)
     try:
         db.commit()
         db.refresh(row)
-    except IntegrityError:
+    except IntegrityError as exc:
         db.rollback()
-        raise HTTPException(status_code=409, detail=f"Receipt No '{payload.receipt_no}' already exists")
-    return row
+        raise ApiError(409, f"Receipt No '{payload.receipt_no}' already exists") from exc
+    return jsonify(ReceiptOut.model_validate(row).model_dump(mode="json")), 201
 
 
-@router.put("/{receipt_id}", response_model=ReceiptOut)
-def update_receipt(receipt_id: int, payload: ReceiptUpdate, db: Session = Depends(get_db)):
+@bp.put("/<int:receipt_id>")
+def update_receipt(receipt_id: int):
+    db = get_db_session()
     row = db.query(Receipt).filter(Receipt.id == receipt_id).first()
     if not row:
-        raise HTTPException(status_code=404, detail="Receipt not found")
+        raise ApiError(404, "Receipt not found")
+    payload = validate_body(ReceiptUpdate)
     for field, value in payload.model_dump().items():
         setattr(row, field, value)
     try:
         db.commit()
         db.refresh(row)
-    except IntegrityError:
+    except IntegrityError as exc:
         db.rollback()
-        raise HTTPException(status_code=409, detail=f"Receipt No '{payload.receipt_no}' already exists")
-    return row
+        raise ApiError(409, f"Receipt No '{payload.receipt_no}' already exists") from exc
+    return jsonify(ReceiptOut.model_validate(row).model_dump(mode="json"))
 
 
-@router.delete("/{receipt_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_receipt(receipt_id: int, db: Session = Depends(get_db)):
+@bp.delete("/<int:receipt_id>")
+def delete_receipt(receipt_id: int):
+    db = get_db_session()
     row = db.query(Receipt).filter(Receipt.id == receipt_id).first()
     if not row:
-        raise HTTPException(status_code=404, detail="Receipt not found")
+        raise ApiError(404, "Receipt not found")
     db.delete(row)
     db.commit()
+    return "", 204
 
 
-@router.get("/{receipt_id}/pdf")
-def download_receipt_pdf(receipt_id: int, db: Session = Depends(get_db)):
+@bp.get("/<int:receipt_id>/pdf")
+def download_receipt_pdf(receipt_id: int):
+    db = get_db_session()
     row = db.query(Receipt).filter(Receipt.id == receipt_id).first()
     if not row:
-        raise HTTPException(status_code=404, detail="Receipt not found")
+        raise ApiError(404, "Receipt not found")
     pdf_path = generate_voucher_pdf(
         "Receipt Voucher",
         row.receipt_no,
@@ -110,4 +117,9 @@ def download_receipt_pdf(receipt_id: int, db: Session = Depends(get_db)):
         row.payment_mode,
         row.remark,
     )
-    return FileResponse(path=str(pdf_path), media_type="application/pdf", filename=pdf_path.name)
+    return send_file(
+        str(pdf_path),
+        mimetype="application/pdf",
+        as_attachment=True,
+        download_name=pdf_path.name,
+    )

@@ -881,3 +881,25 @@ loadParties();
     });
   }
 });
+
+async function refreshPartyBalance(partyId, targetId) {
+  const el = $(targetId);
+  if (!el) return;
+  if (!partyId) {
+    el.textContent = "Current Bal: --";
+    return;
+  }
+  try {
+    const res = await api(`/api/parties/${partyId}/balance`);
+    el.textContent = `Current Bal: ${fmt2(res.balance)}`;
+  } catch {
+    el.textContent = "Current Bal: --";
+  }
+}
+
+$("rec-party-input")?.addEventListener("change", () => {
+  refreshPartyBalance($("rec-party-id")?.value, "rec-current-bal");
+});
+$("pay-party-input")?.addEventListener("change", () => {
+  refreshPartyBalance($("pay-party-id")?.value, "pay-current-bal");
+});

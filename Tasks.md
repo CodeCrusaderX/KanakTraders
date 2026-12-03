@@ -74,3 +74,8 @@ Legend: `[ ]` Pending | `[/]` In Progress | `[x]` Completed
 ### 5. Verification
 - [x] Expand `tests/test_e2e.py` to cover all updated & new endpoints, CRUD flows, alphabetical lists, and 1/4th A4 PDF outputs
 - [x] Run `.venv/bin/python -m pytest -v tests/test_e2e.py` and verify all tests pass
+
+## 5. PythonAnywhere WSGI Migration (Flask)
+- [x] Replace FastAPI/Uvicorn with Flask (`requirements.txt`, `app/main.py`) for native PythonAnywhere WSGI compatibility without `a2wsgi`
+- [x] Convert all API routers (`items`, `parties`, `sales`, `purchases`, `receipts`, `payments`) to Flask Blueprints with shared Pydantic validation (`422` errors) and `flask.g` SQLAlchemy session lifecycle
+- [x] Update `tests/test_e2e.py` to Flask `app.test_client()` and verify all 6 E2E tests pass

@@ -1,13 +1,12 @@
 # Kanak Traders — Architectural & Technical Decisions
 
 ## 1. Tech Stack & Dual-Mode Rendering
-- **Decision**: **FastAPI + HTML/CSS/JS Web UI + PyWebView (Desktop `.exe`) / Browser (Server Mode)**.
+- **Decision**: **Flask (WSGI) + HTML/CSS/JS Web UI**.
 - **Alternatives Considered**:
+  - *FastAPI + `a2wsgi`*: Caused ASGI-to-WSGI event loop deadlocks on PythonAnywhere's WSGI workers.
   - *Tkinter / CustomTkinter*: Native Python desktop GUI, but dated look-and-feel, no browser/server deployment capability, and cumbersome grid/searchable-dropdown widgets.
   - *PySide6 / PyQt6*: Rich desktop widgets, but heavy binary size, LGPL/commercial licensing considerations, and desktop-only (cannot serve over a network/browser).
-- **Rationale**: Using FastAPI with a clean single-page web UI allows the exact same backend and frontend to run:
-  1. As a standalone desktop `.exe` via `pywebview` (or local browser fallback) for single-PC use.
-  2. As a network/server application (`uvicorn app.main:app`) accessible from any browser on the LAN without changing a single line of UI or business logic.
+- **Rationale**: Using Flask with a clean single-page web UI runs natively on **PythonAnywhere** (WSGI) with zero `a2wsgi` deadlocks, while still supporting local execution (`python -m app.main`) and keeping all API routes, Pydantic validation, and `fpdf2` PDF generation identical.
 
 ## 2. Database Layer
 - **Decision**: **MySQL** via **SQLAlchemy ORM + `pymysql`** (with configurable connection in `Database/db_config.json` and environment variables, plus automatic SQLite fallback if MySQL is unavailable during local development/testing).

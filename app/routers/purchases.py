@@ -1,23 +1,21 @@
-"""Purchase Form & Purchase Report API router."""
+"""Purchase Form & Purchase Report API blueprint."""
 
 from __future__ import annotations
 
 from datetime import date
 from decimal import Decimal
-from typing import List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
-from fastapi.responses import FileResponse
+from flask import Blueprint, jsonify, request, send_file
 from sqlalchemy import or_
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import joinedload
 
-from app.db import get_db
 from app.models import Party, Purchase, PurchaseItem
+from app.routers._helpers import ApiError, get_db_session, validate_body
 from app.schemas import PurchaseCreate, PurchaseOut, PurchaseUpdate
 from app.services.pdf_service import generate_purchase_pdf, generate_report_pdf
 
-router = APIRouter(prefix="/api/purchases", tags=["Purchases"])
+bp = Blueprint("purchases", __name__, url_prefix="/api/purchases")
 
 
 def _compute_totals(payload: PurchaseCreate | PurchaseUpdate) -> tuple[Decimal, Decimal, Decimal, list[PurchaseItem]]:
@@ -46,42 +44,47 @@ def _compute_totals(payload: PurchaseCreate | PurchaseUpdate) -> tuple[Decimal, 
     return total_qty, sub_total, net_total, line_models
 
 
-@router.get("/next-bill-no")
-def get_next_bill_no(db: Session = Depends(get_db)) -> dict:
+@bp.get("/next-bill-no")
+def get_next_bill_no():
+    db = get_db_session()
     last_row = db.query(Purchase).order_by(Purchase.id.desc()).first()
     next_num = (last_row.id + 1) if last_row else 1
-    return {"next_bill_no": f"PUR-{next_num:04d}"}
+    return jsonify({"next_bill_no": f"PUR-{next_num:04d}"})
 
 
-@router.get("", response_model=List[PurchaseOut])
-def list_purchases(
-    q: Optional[str] = Query(default=None),
-    date_from: Optional[date] = Query(default=None),
-    date_to: Optional[date] = Query(default=None),
-    party_id: Optional[int] = Query(default=None),
-    db: Session = Depends(get_db),
-):
+@bp.get("")
+def list_purchases():
+    db = get_db_session()
+    q = request.args.get("q")
+    date_from = request.args.get("date_from")
+    date_to = request.args.get("date_to")
+    party_id = request.args.get("party_id", type=int)
+
     query = db.query(Purchase).options(joinedload(Purchase.items))
     if q and q.strip():
         term = f"%{q.strip()}%"
         query = query.filter(or_(Purchase.bill_no.ilike(term), Purchase.party_name.ilike(term)))
     if date_from:
-        query = query.filter(Purchase.bill_date >= date_from)
+        query = query.filter(Purchase.bill_date >= date.fromisoformat(date_from))
     if date_to:
-        query = query.filter(Purchase.bill_date <= date_to)
+        query = query.filter(Purchase.bill_date <= date.fromisoformat(date_to))
     if party_id:
         query = query.filter(Purchase.party_id == party_id)
-    return query.order_by(Purchase.id.desc()).all()
+    rows = query.order_by(Purchase.id.desc()).all()
+    return jsonify([PurchaseOut.model_validate(r).model_dump(mode="json") for r in rows])
 
 
-@router.get("/report/pdf")
-def download_purchase_report_pdf(
-    q: Optional[str] = Query(default=None),
-    date_from: Optional[date] = Query(default=None),
-    date_to: Optional[date] = Query(default=None),
-    party_id: Optional[int] = Query(default=None),
-    db: Session = Depends(get_db),
-):
+@bp.get("/report/pdf")
+def download_purchase_report_pdf():
+    db = get_db_session()
+    q = request.args.get("q")
+    date_from_str = request.args.get("date_from")
+    date_to_str = request.args.get("date_to")
+    party_id = request.args.get("party_id", type=int)
+
+    date_from = date.fromisoformat(date_from_str) if date_from_str else None
+    date_to = date.fromisoformat(date_to_str) if date_to_str else None
+
     query = db.query(Purchase)
     if q and q.strip():
         term = f"%{q.strip()}%"
@@ -94,22 +97,30 @@ def download_purchase_report_pdf(
         query = query.filter(Purchase.party_id == party_id)
     rows = query.order_by(Purchase.bill_date.asc(), Purchase.id.asc()).all()
     pdf_path = generate_report_pdf("Purchase Report", rows, date_from=date_from, date_to=date_to)
-    return FileResponse(path=str(pdf_path), media_type="application/pdf", filename=pdf_path.name)
+    return send_file(
+        str(pdf_path),
+        mimetype="application/pdf",
+        as_attachment=True,
+        download_name=pdf_path.name,
+    )
 
 
-@router.get("/{purchase_id}", response_model=PurchaseOut)
-def get_purchase(purchase_id: int, db: Session = Depends(get_db)):
+@bp.get("/<int:purchase_id>")
+def get_purchase(purchase_id: int):
+    db = get_db_session()
     purchase = db.query(Purchase).options(joinedload(Purchase.items)).filter(Purchase.id == purchase_id).first()
     if not purchase:
-        raise HTTPException(status_code=404, detail="Purchase bill not found")
-    return purchase
+        raise ApiError(404, "Purchase bill not found")
+    return jsonify(PurchaseOut.model_validate(purchase).model_dump(mode="json"))
 
 
-@router.post("", response_model=PurchaseOut, status_code=status.HTTP_201_CREATED)
-def create_purchase(payload: PurchaseCreate, db: Session = Depends(get_db)):
+@bp.post("")
+def create_purchase():
+    db = get_db_session()
+    payload = validate_body(PurchaseCreate)
     party = db.query(Party).filter(Party.id == payload.party_id).first()
     if not party:
-        raise HTTPException(status_code=404, detail="Selected party not found")
+        raise ApiError(404, "Selected party not found")
 
     total_qty, sub_total, net_total, line_models = _compute_totals(payload)
     purchase = Purchase(
@@ -132,18 +143,21 @@ def create_purchase(payload: PurchaseCreate, db: Session = Depends(get_db)):
     try:
         db.commit()
         db.refresh(purchase)
-    except IntegrityError:
+    except IntegrityError as exc:
         db.rollback()
-        raise HTTPException(status_code=409, detail=f"Bill No '{payload.bill_no}' already exists")
-    return db.query(Purchase).options(joinedload(Purchase.items)).filter(Purchase.id == purchase.id).first()
+        raise ApiError(409, f"Bill No '{payload.bill_no}' already exists") from exc
+    created = db.query(Purchase).options(joinedload(Purchase.items)).filter(Purchase.id == purchase.id).first()
+    return jsonify(PurchaseOut.model_validate(created).model_dump(mode="json")), 201
 
 
-@router.put("/{purchase_id}", response_model=PurchaseOut)
-def update_purchase(purchase_id: int, payload: PurchaseUpdate, db: Session = Depends(get_db)):
+@bp.put("/<int:purchase_id>")
+def update_purchase(purchase_id: int):
+    db = get_db_session()
     purchase = db.query(Purchase).options(joinedload(Purchase.items)).filter(Purchase.id == purchase_id).first()
     if not purchase:
-        raise HTTPException(status_code=404, detail="Purchase bill not found")
+        raise ApiError(404, "Purchase bill not found")
 
+    payload = validate_body(PurchaseUpdate)
     total_qty, sub_total, net_total, line_models = _compute_totals(payload)
     purchase.bill_no = payload.bill_no.strip()
     purchase.bill_date = payload.bill_date
@@ -165,25 +179,34 @@ def update_purchase(purchase_id: int, payload: PurchaseUpdate, db: Session = Dep
 
     try:
         db.commit()
-    except IntegrityError:
+    except IntegrityError as exc:
         db.rollback()
-        raise HTTPException(status_code=409, detail=f"Bill No '{payload.bill_no}' already exists")
-    return db.query(Purchase).options(joinedload(Purchase.items)).filter(Purchase.id == purchase.id).first()
+        raise ApiError(409, f"Bill No '{payload.bill_no}' already exists") from exc
+    updated = db.query(Purchase).options(joinedload(Purchase.items)).filter(Purchase.id == purchase.id).first()
+    return jsonify(PurchaseOut.model_validate(updated).model_dump(mode="json"))
 
 
-@router.delete("/{purchase_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_purchase(purchase_id: int, db: Session = Depends(get_db)):
+@bp.delete("/<int:purchase_id>")
+def delete_purchase(purchase_id: int):
+    db = get_db_session()
     purchase = db.query(Purchase).filter(Purchase.id == purchase_id).first()
     if not purchase:
-        raise HTTPException(status_code=404, detail="Purchase bill not found")
+        raise ApiError(404, "Purchase bill not found")
     db.delete(purchase)
     db.commit()
+    return "", 204
 
 
-@router.get("/{purchase_id}/pdf")
-def download_purchase_pdf(purchase_id: int, db: Session = Depends(get_db)):
+@bp.get("/<int:purchase_id>/pdf")
+def download_purchase_pdf(purchase_id: int):
+    db = get_db_session()
     purchase = db.query(Purchase).options(joinedload(Purchase.items)).filter(Purchase.id == purchase_id).first()
     if not purchase:
-        raise HTTPException(status_code=404, detail="Purchase bill not found")
+        raise ApiError(404, "Purchase bill not found")
     pdf_path = generate_purchase_pdf(purchase)
-    return FileResponse(path=str(pdf_path), media_type="application/pdf", filename=pdf_path.name)
+    return send_file(
+        str(pdf_path),
+        mimetype="application/pdf",
+        as_attachment=True,
+        download_name=pdf_path.name,
+    )

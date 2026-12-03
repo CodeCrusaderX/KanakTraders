@@ -6,7 +6,6 @@ import os
 from pathlib import Path
 
 import pytest
-from fastapi.testclient import TestClient
 
 # Use an isolated test SQLite database
 TEST_DB = Path(__file__).resolve().parent / "test_kanak.db"
@@ -22,23 +21,23 @@ from app.main import app  # noqa: E402
 @pytest.fixture(scope="module")
 def client():
     init_tables()
-    with TestClient(app) as c:
+    with app.test_client() as c:
         yield c
     if TEST_DB.exists():
         TEST_DB.unlink()
 
 
-def test_health_and_ui(client: TestClient):
+def test_health_and_ui(client):
     r = client.get("/api/health")
     assert r.status_code == 200
-    assert r.json()["status"] == "ok"
+    assert r.get_json()["status"] == "ok"
 
     ui = client.get("/")
     assert ui.status_code == 200
-    assert "Kanak Traders" in ui.text
+    assert "Kanak Traders" in ui.get_data(as_text=True)
 
 
-def test_item_master_crud(client: TestClient):
+def test_item_master_crud(client):
     # Create
     r = client.post(
         "/api/items",
@@ -52,13 +51,13 @@ def test_item_master_crud(client: TestClient):
         },
     )
     assert r.status_code == 201
-    item = r.json()
+    item = r.get_json()
     item_id = item["id"]
 
     # Search
     r = client.get("/api/items?q=Wheat")
     assert r.status_code == 200
-    assert len(r.json()) == 1
+    assert len(r.get_json()) == 1
 
     # Update
     r = client.put(
@@ -73,10 +72,10 @@ def test_item_master_crud(client: TestClient):
         },
     )
     assert r.status_code == 200
-    assert float(r.json()["sale_rate"]) == 1700.00
+    assert float(r.get_json()["sale_rate"]) == 1700.00
 
 
-def test_party_master_crud(client: TestClient):
+def test_party_master_crud(client):
     r = client.post(
         "/api/parties",
         json={
@@ -91,16 +90,16 @@ def test_party_master_crud(client: TestClient):
         },
     )
     assert r.status_code == 201
-    assert r.json()["party_name"] == "Sharma Kirana Store"
+    assert r.get_json()["party_name"] == "Sharma Kirana Store"
 
     r = client.get("/api/parties?q=Sharma")
     assert r.status_code == 200
-    assert len(r.json()) == 1
+    assert len(r.get_json()) == 1
 
 
-def test_sale_crud_and_pdfs(client: TestClient):
-    items = client.get("/api/items").json()
-    parties = client.get("/api/parties").json()
+def test_sale_crud_and_pdfs(client):
+    items = client.get("/api/items").get_json()
+    parties = client.get("/api/parties").get_json()
     item = items[0]
     party = parties[0]
 
@@ -131,7 +130,7 @@ def test_sale_crud_and_pdfs(client: TestClient):
         },
     )
     assert r.status_code == 201
-    sale = r.json()
+    sale = r.get_json()
     assert float(sale["sub_total"]) == 3400.00
     assert float(sale["net_total"]) == 3350.00
 
@@ -153,7 +152,7 @@ def test_phase2_alphabetical_lists_and_new_fields(client):
     r1 = client.post("/api/items", json={"item_name": "Zebra Bolt", "sale_rate": 10.0, "opening_stock": 5.0, "remark": "R1"})
     r2 = client.post("/api/items", json={"item_name": "Alpha Nut", "sale_rate": 20.0, "opening_stock": 15.0, "remark": "R2"})
     assert r1.status_code == 201 and r2.status_code == 201
-    items = client.get("/api/items").json()
+    items = client.get("/api/items").get_json()
     names = [i["item_name"] for i in items]
     assert names.index("Alpha Nut") < names.index("Zebra Bolt")
 
@@ -173,14 +172,14 @@ def test_phase2_alphabetical_lists_and_new_fields(client):
     )
     p2 = client.post("/api/parties", json={"party_name": "Acme Corp", "city": "Delhi", "state": "DL"})
     assert p1.status_code == 201 and p2.status_code == 201
-    parties = client.get("/api/parties").json()
+    parties = client.get("/api/parties").get_json()
     pnames = [p["party_name"] for p in parties]
     assert pnames.index("Acme Corp") < pnames.index("Zed Traders")
 
 
 def test_phase2_purchase_reports_receipt_payment_and_quarter_a4_pdfs(client):
-    item = client.post("/api/items", json={"item_name": "Copper Wire", "sale_rate": 150.0, "opening_stock": 10.0}).json()
-    party = client.post("/api/parties", json={"party_name": "Bharat Metals", "city": "Pune", "state": "MH"}).json()
+    item = client.post("/api/items", json={"item_name": "Copper Wire", "sale_rate": 150.0, "opening_stock": 10.0}).get_json()
+    party = client.post("/api/parties", json={"party_name": "Bharat Metals", "city": "Pune", "state": "MH"}).get_json()
 
     # Sale + Sale Report PDF
     sale = client.post(
@@ -195,13 +194,13 @@ def test_phase2_purchase_reports_receipt_payment_and_quarter_a4_pdfs(client):
         },
     )
     assert sale.status_code == 201
-    sale_id = sale.json()["id"]
-    assert float(sale.json()["net_total"]) == 290.0
+    sale_id = sale.get_json()["id"]
+    assert float(sale.get_json()["net_total"]) == 290.0
 
     for mode in ("d_challan", "rate_bill"):
         pdf_res = client.get(f"/api/sales/{sale_id}/pdf/{mode}")
         assert pdf_res.status_code == 200
-        assert b"KANAK TRADERS" not in pdf_res.content.upper()
+        assert b"KANAK TRADERS" not in pdf_res.data.upper()
 
     sr_pdf = client.get("/api/sales/report/pdf?date_from=2026-12-01&date_to=2026-12-31")
     assert sr_pdf.status_code == 200 and sr_pdf.headers["content-type"] == "application/pdf"
@@ -219,8 +218,8 @@ def test_phase2_purchase_reports_receipt_payment_and_quarter_a4_pdfs(client):
         },
     )
     assert pur.status_code == 201
-    pur_id = pur.json()["id"]
-    assert float(pur.json()["net_total"]) == 305.0
+    pur_id = pur.get_json()["id"]
+    assert float(pur.get_json()["net_total"]) == 305.0
     assert client.get(f"/api/purchases/{pur_id}/pdf").status_code == 200
     assert client.get("/api/purchases/report/pdf").status_code == 200
 
@@ -238,7 +237,7 @@ def test_phase2_purchase_reports_receipt_payment_and_quarter_a4_pdfs(client):
         },
     )
     assert rec.status_code == 201
-    assert client.get(f"/api/receipts/{rec.json()['id']}/pdf").status_code == 200
+    assert client.get(f"/api/receipts/{rec.get_json()['id']}/pdf").status_code == 200
 
     # Payment Entry
     pay = client.post(
@@ -254,4 +253,4 @@ def test_phase2_purchase_reports_receipt_payment_and_quarter_a4_pdfs(client):
         },
     )
     assert pay.status_code == 201
-    assert client.get(f"/api/payments/{pay.json()['id']}/pdf").status_code == 200
+    assert client.get(f"/api/payments/{pay.get_json()['id']}/pdf").status_code == 200
