@@ -22,6 +22,7 @@ class Item(Base):
     sale_rate: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False, default=Decimal("0.00"))
     purchase_rate: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False, default=Decimal("0.00"))
     opening_stock: Mapped[Decimal] = mapped_column(Numeric(12, 3), nullable=False, default=Decimal("0.000"))
+    remark: Mapped[str] = mapped_column(String(255), nullable=False, default="")
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), onupdate=func.now())
 
@@ -33,11 +34,15 @@ class Party(Base):
     party_code: Mapped[str] = mapped_column(String(32), unique=True, nullable=False, index=True)
     party_name: Mapped[str] = mapped_column(String(150), nullable=False, index=True)
     address: Mapped[str] = mapped_column(String(255), nullable=False, default="")
+    address2: Mapped[str] = mapped_column(String(255), nullable=False, default="")
+    city: Mapped[str] = mapped_column(String(120), nullable=False, default="")
+    state: Mapped[str] = mapped_column(String(120), nullable=False, default="")
     city_state: Mapped[str] = mapped_column(String(120), nullable=False, default="")
     mobile: Mapped[str] = mapped_column(String(20), nullable=False, default="")
     gstin: Mapped[str] = mapped_column(String(20), nullable=False, default="")
     opening_balance: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
     party_type: Mapped[str] = mapped_column(String(32), nullable=False, default="Customer")
+    remark: Mapped[str] = mapped_column(String(255), nullable=False, default="")
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), onupdate=func.now())
 
@@ -51,12 +56,15 @@ class Sale(Base):
     party_id: Mapped[int] = mapped_column(Integer, ForeignKey("parties.id", ondelete="RESTRICT"), nullable=False)
     party_name: Mapped[str] = mapped_column(String(150), nullable=False)
     party_address: Mapped[str] = mapped_column(String(255), nullable=False, default="")
+    party_city: Mapped[str] = mapped_column(String(120), nullable=False, default="")
+    party_state: Mapped[str] = mapped_column(String(120), nullable=False, default="")
     party_mobile: Mapped[str] = mapped_column(String(20), nullable=False, default="")
     party_gstin: Mapped[str] = mapped_column(String(20), nullable=False, default="")
     payment_mode: Mapped[str] = mapped_column(String(32), nullable=False, default="Cash")
     remarks: Mapped[str] = mapped_column(String(255), nullable=False, default="")
     total_qty: Mapped[Decimal] = mapped_column(Numeric(12, 3), nullable=False, default=Decimal("0.000"))
     sub_total: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
+    adj_amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
     discount_amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
     other_charges: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
     net_total: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
@@ -85,3 +93,76 @@ class SaleItem(Base):
     amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
 
     sale: Mapped[Sale] = relationship("Sale", back_populates="items")
+
+
+class Purchase(Base):
+    __tablename__ = "purchases"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    bill_no: Mapped[str] = mapped_column(String(32), unique=True, nullable=False, index=True)
+    bill_date: Mapped[date] = mapped_column(Date, nullable=False, index=True)
+    party_id: Mapped[int] = mapped_column(Integer, ForeignKey("parties.id", ondelete="RESTRICT"), nullable=False)
+    party_name: Mapped[str] = mapped_column(String(150), nullable=False)
+    party_address: Mapped[str] = mapped_column(String(255), nullable=False, default="")
+    party_city: Mapped[str] = mapped_column(String(120), nullable=False, default="")
+    party_state: Mapped[str] = mapped_column(String(120), nullable=False, default="")
+    party_mobile: Mapped[str] = mapped_column(String(20), nullable=False, default="")
+    remarks: Mapped[str] = mapped_column(String(255), nullable=False, default="")
+    total_qty: Mapped[Decimal] = mapped_column(Numeric(12, 3), nullable=False, default=Decimal("0.000"))
+    sub_total: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
+    adj_amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
+    net_total: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), onupdate=func.now())
+
+    items: Mapped[List["PurchaseItem"]] = relationship(
+        "PurchaseItem",
+        back_populates="purchase",
+        cascade="all, delete-orphan",
+        order_by="PurchaseItem.s_no",
+    )
+
+
+class PurchaseItem(Base):
+    __tablename__ = "purchase_items"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    purchase_id: Mapped[int] = mapped_column(Integer, ForeignKey("purchases.id", ondelete="CASCADE"), nullable=False)
+    s_no: Mapped[int] = mapped_column(Integer, nullable=False)
+    item_id: Mapped[int] = mapped_column(Integer, ForeignKey("items.id", ondelete="RESTRICT"), nullable=False)
+    item_name: Mapped[str] = mapped_column(String(150), nullable=False)
+    qty: Mapped[Decimal] = mapped_column(Numeric(12, 3), nullable=False, default=Decimal("0.000"))
+    rate: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False, default=Decimal("0.00"))
+    amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
+
+    purchase: Mapped[Purchase] = relationship("Purchase", back_populates="items")
+
+
+class Receipt(Base):
+    __tablename__ = "receipts"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    receipt_no: Mapped[str] = mapped_column(String(32), unique=True, nullable=False, index=True)
+    receipt_date: Mapped[date] = mapped_column(Date, nullable=False, index=True)
+    party_id: Mapped[int] = mapped_column(Integer, ForeignKey("parties.id", ondelete="RESTRICT"), nullable=False)
+    party_name: Mapped[str] = mapped_column(String(150), nullable=False)
+    amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
+    payment_mode: Mapped[str] = mapped_column(String(32), nullable=False, default="Cash")
+    remark: Mapped[str] = mapped_column(String(255), nullable=False, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), onupdate=func.now())
+
+
+class Payment(Base):
+    __tablename__ = "payments"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    payment_no: Mapped[str] = mapped_column(String(32), unique=True, nullable=False, index=True)
+    payment_date: Mapped[date] = mapped_column(Date, nullable=False, index=True)
+    party_id: Mapped[int] = mapped_column(Integer, ForeignKey("parties.id", ondelete="RESTRICT"), nullable=False)
+    party_name: Mapped[str] = mapped_column(String(150), nullable=False)
+    amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
+    payment_mode: Mapped[str] = mapped_column(String(32), nullable=False, default="Cash")
+    remark: Mapped[str] = mapped_column(String(255), nullable=False, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), onupdate=func.now())

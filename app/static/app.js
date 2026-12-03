@@ -1,492 +1,883 @@
+"use strict";
+
 const state = {
   items: [],
   parties: [],
-  sales: [],
 };
 
-function showToast(msg, type = "success") {
-  const el = document.getElementById("toast");
+function $(id) {
+  return document.getElementById(id);
+}
+
+function showToast(msg) {
+  const el = $("toast");
   el.textContent = msg;
-  el.className = `toast ${type}`;
-  el.style.display = "block";
-  setTimeout(() => { el.style.display = "none"; }, 3000);
+  el.classList.add("show");
+  clearTimeout(showToast._t);
+  showToast._t = setTimeout(() => el.classList.remove("show"), 2600);
 }
 
 async function api(url, options = {}) {
   const res = await fetch(url, {
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...(options.headers || {}) },
     ...options,
   });
+  if (res.status === 204) return null;
+  const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     let detail = `Request failed (${res.status})`;
-    try {
-      const data = await res.json();
-      if (Array.isArray(data.detail)) {
-        detail = data.detail
-          .map((err) => {
-            const field = Array.isArray(err.loc)
-              ? err.loc[err.loc.length - 1]
-              : "";
-            const label = String(field)
-              .replace(/_/g, " ")
-              .replace(/\b\w/g, (c) => c.toUpperCase());
-            return label ? `${label}: ${err.msg}` : err.msg;
-          })
-          .join("; ");
-      } else if (typeof data.detail === "string") {
-        detail = data.detail;
-      } else {
-        detail = JSON.stringify(data.detail ?? data);
-      }
-    } catch {}
+    if (Array.isArray(data.detail)) {
+      detail = data.detail
+        .map((err) => {
+          const field = Array.isArray(err.loc) ? err.loc[err.loc.length - 1] : "";
+          const label = String(field)
+            .replace(/_/g, " ")
+            .replace(/\b\w/g, (c) => c.toUpperCase());
+          return label ? `${label}: ${err.msg}` : err.msg;
+        })
+        .join("; ");
+    } else if (typeof data.detail === "string") {
+      detail = data.detail;
+    } else if (data.detail) {
+      detail = JSON.stringify(data.detail);
+    }
     throw new Error(detail);
   }
-  if (res.status === 204) return null;
-  return res.json();
+  return data;
 }
 
-// Tab Navigation
+function fmt2(val) {
+  if (val === "" || val === null || val === undefined) return "";
+  const n = Number(val);
+  return Number.isFinite(n) ? n.toFixed(2) : "";
+}
+
+function numVal(id) {
+  const v = $(id).value.trim();
+  if (!v) return 0;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : 0;
+}
+
+function bindNumericFormatting(root = document) {
+  root.addEventListener(
+    "blur",
+    (e) => {
+      if (e.target && e.target.classList && e.target.classList.contains("num-2dec")) {
+        const raw = e.target.value.trim();
+        if (raw !== "") {
+          const n = Number(raw);
+          if (Number.isFinite(n)) e.target.value = n.toFixed(2);
+        }
+      }
+    },
+    true
+  );
+}
+
+// Navigation
 document.querySelectorAll(".nav-btn").forEach((btn) => {
   btn.addEventListener("click", () => {
     document.querySelectorAll(".nav-btn").forEach((b) => b.classList.remove("active"));
-    document.querySelectorAll(".tab-view").forEach((v) => v.classList.add("hidden"));
+    document.querySelectorAll(".view-panel").forEach((p) => p.classList.remove("active"));
     btn.classList.add("active");
-    document.getElementById(btn.dataset.tab).classList.remove("hidden");
+    $(`view-${btn.dataset.view}`).classList.add("active");
   });
 });
 
-// ================= ITEM MASTER =================
-function clearItemForm() {
-  document.getElementById("item-id").value = "";
-  document.getElementById("item-code").value = "";
-  document.getElementById("item-name").value = "";
-  document.getElementById("item-unit").value = "PCS";
-  document.getElementById("item-sale-rate").value = "0.00";
-  document.getElementById("item-purchase-rate").value = "0.00";
-  document.getElementById("item-opening-stock").value = "0.000";
+// Separate Search Modal
+let _searchRows = [];
+let _searchCols = [];
+let _searchOnSelect = null;
+
+function openSearchModal(title, columns, fetchFn, onSelect) {
+  $("search-modal-title").textContent = title;
+  $("search-modal-input").value = "";
+  _searchCols = columns;
+  _searchOnSelect = onSelect;
+  $("search-modal-head").innerHTML = `<tr>${columns.map((c) => `<th>${c.label}</th>`).join("")}</tr>`;
+  $("search-modal-body").innerHTML = `<tr><td colspan="${columns.length}">Loading...</td></tr>`;
+  $("search-modal").classList.add("open");
+
+  fetchFn("")
+    .then((rows) => {
+      _searchRows = rows;
+      renderSearchRows("");
+      $("search-modal-input").focus();
+    })
+    .catch((err) => showToast(err.message));
 }
 
-async function newItem() {
-  clearItemForm();
-  const data = await api("/api/items/next-code");
-  document.getElementById("item-code").value = data.next_code;
-  document.getElementById("item-name").focus();
-}
+function renderSearchRows(filterText) {
+  const q = filterText.trim().toLowerCase();
+  const filtered = q
+    ? _searchRows.filter((r) =>
+        _searchCols.some((c) => String(c.get(r) ?? "").toLowerCase().includes(q))
+      )
+    : _searchRows;
 
-async function loadItems(q = "") {
-  const url = q ? `/api/items?q=${encodeURIComponent(q)}` : "/api/items";
-  state.items = await api(url);
-  const tbody = document.getElementById("items-table-body");
+  const tbody = $("search-modal-body");
+  if (!filtered.length) {
+    tbody.innerHTML = `<tr><td colspan="${_searchCols.length}">No records found</td></tr>`;
+    return;
+  }
   tbody.innerHTML = "";
-  const dl = document.getElementById("item-datalist");
-  dl.innerHTML = "";
-
-  state.items.forEach((item) => {
-    const opt = document.createElement("option");
-    opt.value = item.item_name;
-    dl.appendChild(opt);
-
+  filtered.forEach((row) => {
     const tr = document.createElement("tr");
-    tr.innerHTML = `
-      <td>${item.item_code}</td>
-      <td>${item.item_name}</td>
-      <td>${item.unit}</td>
-      <td class="num">${Number(item.sale_rate).toFixed(2)}</td>
-      <td class="num">${Number(item.purchase_rate).toFixed(2)}</td>
-      <td class="num">${Number(item.opening_stock).toFixed(3)}</td>
-    `;
+    tr.className = "clickable";
+    tr.innerHTML = _searchCols.map((c) => `<td>${c.get(row) ?? ""}</td>`).join("");
     tr.addEventListener("click", () => {
-      document.getElementById("item-id").value = item.id;
-      document.getElementById("item-code").value = item.item_code;
-      document.getElementById("item-name").value = item.item_name;
-      document.getElementById("item-unit").value = item.unit;
-      document.getElementById("item-sale-rate").value = Number(item.sale_rate).toFixed(2);
-      document.getElementById("item-purchase-rate").value = Number(item.purchase_rate).toFixed(2);
-      document.getElementById("item-opening-stock").value = Number(item.opening_stock).toFixed(3);
+      $("search-modal").classList.remove("open");
+      if (_searchOnSelect) _searchOnSelect(row);
     });
     tbody.appendChild(tr);
   });
+}
+
+$("search-modal-input").addEventListener("input", (e) => renderSearchRows(e.target.value));
+$("search-modal-close").addEventListener("click", () => $("search-modal").classList.remove("open"));
+
+// Shared Master Data Loaders
+async function loadItems() {
+  state.items = await api("/api/items");
+  const tbody = $("item-list-body");
+  tbody.innerHTML = "";
+  state.items.forEach((item, idx) => {
+    const tr = document.createElement("tr");
+    tr.className = "clickable";
+    tr.innerHTML = `<td>${idx + 1}</td><td>${item.item_name}</td>`;
+    tr.addEventListener("click", () => fillItemForm(item));
+    tbody.appendChild(tr);
+  });
+  $("items-datalist").innerHTML = state.items.map((i) => `<option value="${i.item_name}">`).join("");
+}
+
+async function loadParties() {
+  state.parties = await api("/api/parties");
+  const tbody = $("party-list-body");
+  tbody.innerHTML = "";
+  state.parties.forEach((party, idx) => {
+    const tr = document.createElement("tr");
+    tr.className = "clickable";
+    tr.innerHTML = `<td>${idx + 1}</td><td>${party.party_name}</td>`;
+    tr.addEventListener("click", () => fillPartyForm(party));
+    tbody.appendChild(tr);
+  });
+  $("parties-datalist").innerHTML = state.parties.map((p) => `<option value="${p.party_name}">`).join("");
+
+  const opts = `<option value="">All Parties</option>` + state.parties.map((p) => `<option value="${p.id}">${p.party_name}</option>`).join("");
+  $("sr-party").innerHTML = opts;
+  $("pr-party").innerHTML = opts;
+}
+
+// 1. ITEM FORM
+function clearItemForm() {
+  $("item-id").value = "";
+  $("item-name").value = "";
+  $("item-sale-rate").value = "";
+  $("item-opening-stock").value = "";
+  $("item-remark").value = "";
+}
+
+function fillItemForm(item) {
+  $("item-id").value = item.id;
+  $("item-name").value = item.item_name || "";
+  $("item-sale-rate").value = fmt2(item.sale_rate);
+  $("item-opening-stock").value = fmt2(item.opening_stock);
+  $("item-remark").value = item.remark || "";
 }
 
 function getItemPayload() {
   return {
-    item_code: document.getElementById("item-code").value.trim(),
-    item_name: document.getElementById("item-name").value.trim(),
-    unit: document.getElementById("item-unit").value.trim() || "PCS",
-    sale_rate: Number(document.getElementById("item-sale-rate").value || 0),
-    purchase_rate: Number(document.getElementById("item-purchase-rate").value || 0),
-    opening_stock: Number(document.getElementById("item-opening-stock").value || 0),
+    item_name: $("item-name").value.trim(),
+    sale_rate: numVal("item-sale-rate"),
+    opening_stock: numVal("item-opening-stock"),
+    remark: $("item-remark").value.trim(),
   };
 }
 
-document.getElementById("item-new").addEventListener("click", () => newItem().catch((e) => showToast(e.message, "error")));
-document.getElementById("item-clear").addEventListener("click", clearItemForm);
-document.getElementById("item-close").addEventListener("click", () => document.querySelector('[data-tab="sales-view"]').click());
-document.getElementById("item-refresh").addEventListener("click", () => loadItems());
-document.getElementById("item-search-btn").addEventListener("click", () => {
-  loadItems(document.getElementById("item-search-input").value);
-});
-document.getElementById("item-search-input").addEventListener("input", (e) => loadItems(e.target.value));
-
-document.getElementById("item-save").addEventListener("click", async () => {
+$("item-save").addEventListener("click", async () => {
   try {
-    await api("/api/items", { method: "POST", body: JSON.stringify(getItemPayload()) });
+    const created = await api("/api/items", { method: "POST", body: JSON.stringify(getItemPayload()) });
+    await loadItems();
+    fillItemForm(created);
     showToast("Item saved");
-    clearItemForm();
-    await loadItems();
-  } catch (e) { showToast(e.message, "error"); }
+  } catch (e) { showToast(e.message); }
 });
 
-document.getElementById("item-update").addEventListener("click", async () => {
-  const id = document.getElementById("item-id").value;
-  if (!id) return showToast("Select an item from the table first", "error");
+$("item-update").addEventListener("click", async () => {
+  const id = $("item-id").value;
+  if (!id) return showToast("Select an item first");
   try {
-    await api(`/api/items/${id}`, { method: "PUT", body: JSON.stringify(getItemPayload()) });
-    showToast("Item updated");
-    clearItemForm();
+    const updated = await api(`/api/items/${id}`, { method: "PUT", body: JSON.stringify(getItemPayload()) });
     await loadItems();
-  } catch (e) { showToast(e.message, "error"); }
+    fillItemForm(updated);
+    showToast("Item updated");
+  } catch (e) { showToast(e.message); }
 });
 
-document.getElementById("item-delete").addEventListener("click", async () => {
-  const id = document.getElementById("item-id").value;
-  if (!id) return showToast("Select an item from the table first", "error");
-  if (!confirm("Delete this item?")) return;
+$("item-delete").addEventListener("click", async () => {
+  const id = $("item-id").value;
+  if (!id) return showToast("Select an item first");
   try {
     await api(`/api/items/${id}`, { method: "DELETE" });
-    showToast("Item deleted");
-    clearItemForm();
     await loadItems();
-  } catch (e) { showToast(e.message, "error"); }
+    clearItemForm();
+    showToast("Item deleted");
+  } catch (e) { showToast(e.message); }
 });
 
-// ================= PARTY MASTER =================
+$("item-clear").addEventListener("click", clearItemForm);
+$("item-new").addEventListener("click", () => { clearItemForm(); $("item-name").focus(); });
+$("item-search").addEventListener("click", () => {
+  openSearchModal(
+    "Search Items",
+    [
+      { label: "Item Name", get: (r) => r.item_name },
+      { label: "Sale Rate", get: (r) => fmt2(r.sale_rate) },
+      { label: "Opening Stock", get: (r) => fmt2(r.opening_stock) },
+      { label: "Remark", get: (r) => r.remark || "" },
+    ],
+    (q) => api(`/api/items?q=${encodeURIComponent(q)}`),
+    fillItemForm
+  );
+});
+
+// 2. PARTY FORM
 function clearPartyForm() {
-  document.getElementById("party-id").value = "";
-  document.getElementById("party-code").value = "";
-  document.getElementById("party-name").value = "";
-  document.getElementById("party-address").value = "";
-  document.getElementById("party-city-state").value = "";
-  document.getElementById("party-mobile").value = "";
-  document.getElementById("party-gstin").value = "";
-  document.getElementById("party-opening-balance").value = "0.00";
-  document.getElementById("party-type").value = "Customer";
+  $("party-id").value = "";
+  $("party-name").value = "";
+  $("party-address").value = "";
+  $("party-address2").value = "";
+  $("party-city").value = "";
+  $("party-state").value = "";
+  $("party-mobile").value = "";
+  $("party-opening-balance").value = "";
+  $("party-remark").value = "";
 }
 
-async function newParty() {
-  clearPartyForm();
-  const data = await api("/api/parties/next-code");
-  document.getElementById("party-code").value = data.next_code;
-  document.getElementById("party-name").focus();
-}
-
-async function loadParties(q = "") {
-  const url = q ? `/api/parties?q=${encodeURIComponent(q)}` : "/api/parties";
-  state.parties = await api(url);
-  const tbody = document.getElementById("parties-table-body");
-  tbody.innerHTML = "";
-  const dl = document.getElementById("party-datalist");
-  dl.innerHTML = "";
-
-  state.parties.forEach((p) => {
-    const opt = document.createElement("option");
-    opt.value = p.party_name;
-    dl.appendChild(opt);
-
-    const tr = document.createElement("tr");
-    tr.innerHTML = `
-      <td>${p.party_code}</td>
-      <td>${p.party_name}</td>
-      <td>${p.city_state}</td>
-      <td>${p.mobile}</td>
-      <td>${p.gstin}</td>
-      <td>${p.party_type}</td>
-      <td class="num">${Number(p.opening_balance).toFixed(2)}</td>
-    `;
-    tr.addEventListener("click", () => {
-      document.getElementById("party-id").value = p.id;
-      document.getElementById("party-code").value = p.party_code;
-      document.getElementById("party-name").value = p.party_name;
-      document.getElementById("party-address").value = p.address;
-      document.getElementById("party-city-state").value = p.city_state;
-      document.getElementById("party-mobile").value = p.mobile;
-      document.getElementById("party-gstin").value = p.gstin;
-      document.getElementById("party-opening-balance").value = Number(p.opening_balance).toFixed(2);
-      document.getElementById("party-type").value = p.party_type;
-    });
-    tbody.appendChild(tr);
-  });
+function fillPartyForm(p) {
+  $("party-id").value = p.id;
+  $("party-name").value = p.party_name || "";
+  $("party-address").value = p.address || "";
+  $("party-address2").value = p.address2 || "";
+  $("party-city").value = p.city || "";
+  $("party-state").value = p.state || "";
+  $("party-mobile").value = p.mobile || "";
+  $("party-opening-balance").value = fmt2(p.opening_balance);
+  $("party-remark").value = p.remark || "";
 }
 
 function getPartyPayload() {
   return {
-    party_code: document.getElementById("party-code").value.trim(),
-    party_name: document.getElementById("party-name").value.trim(),
-    address: document.getElementById("party-address").value.trim(),
-    city_state: document.getElementById("party-city-state").value.trim(),
-    mobile: document.getElementById("party-mobile").value.trim(),
-    gstin: document.getElementById("party-gstin").value.trim(),
-    opening_balance: Number(document.getElementById("party-opening-balance").value || 0),
-    party_type: document.getElementById("party-type").value,
+    party_name: $("party-name").value.trim(),
+    address: $("party-address").value.trim(),
+    address2: $("party-address2").value.trim(),
+    city: $("party-city").value.trim(),
+    state: $("party-state").value.trim(),
+    mobile: $("party-mobile").value.trim(),
+    opening_balance: numVal("party-opening-balance"),
+    remark: $("party-remark").value.trim(),
   };
 }
 
-document.getElementById("party-new").addEventListener("click", () => newParty().catch((e) => showToast(e.message, "error")));
-document.getElementById("party-clear").addEventListener("click", clearPartyForm);
-document.getElementById("party-close").addEventListener("click", () => document.querySelector('[data-tab="sales-view"]').click());
-document.getElementById("party-refresh").addEventListener("click", () => loadParties());
-document.getElementById("party-search-btn").addEventListener("click", () => {
-  loadParties(document.getElementById("party-search-input").value);
-});
-document.getElementById("party-search-input").addEventListener("input", (e) => loadParties(e.target.value));
-
-document.getElementById("party-save").addEventListener("click", async () => {
+$("party-save").addEventListener("click", async () => {
   try {
-    await api("/api/parties", { method: "POST", body: JSON.stringify(getPartyPayload()) });
+    const created = await api("/api/parties", { method: "POST", body: JSON.stringify(getPartyPayload()) });
+    await loadParties();
+    fillPartyForm(created);
     showToast("Party saved");
-    clearPartyForm();
-    await loadParties();
-  } catch (e) { showToast(e.message, "error"); }
+  } catch (e) { showToast(e.message); }
 });
 
-document.getElementById("party-update").addEventListener("click", async () => {
-  const id = document.getElementById("party-id").value;
-  if (!id) return showToast("Select a party from the table first", "error");
+$("party-update").addEventListener("click", async () => {
+  const id = $("party-id").value;
+  if (!id) return showToast("Select a party first");
   try {
-    await api(`/api/parties/${id}`, { method: "PUT", body: JSON.stringify(getPartyPayload()) });
-    showToast("Party updated");
-    clearPartyForm();
+    const updated = await api(`/api/parties/${id}`, { method: "PUT", body: JSON.stringify(getPartyPayload()) });
     await loadParties();
-  } catch (e) { showToast(e.message, "error"); }
+    fillPartyForm(updated);
+    showToast("Party updated");
+  } catch (e) { showToast(e.message); }
 });
 
-document.getElementById("party-delete").addEventListener("click", async () => {
-  const id = document.getElementById("party-id").value;
-  if (!id) return showToast("Select a party from the table first", "error");
-  if (!confirm("Delete this party?")) return;
+$("party-delete").addEventListener("click", async () => {
+  const id = $("party-id").value;
+  if (!id) return showToast("Select a party first");
   try {
     await api(`/api/parties/${id}`, { method: "DELETE" });
-    showToast("Party deleted");
-    clearPartyForm();
     await loadParties();
-  } catch (e) { showToast(e.message, "error"); }
+    clearPartyForm();
+    showToast("Party deleted");
+  } catch (e) { showToast(e.message); }
 });
 
-// ================= SALE FORM =================
-function recalcSaleTotals() {
-  let totalQty = 0;
-  let subTotal = 0;
-  document.querySelectorAll("#sale-items-body tr").forEach((tr, idx) => {
-    tr.querySelector(".row-sno").textContent = idx + 1;
-    const qty = Number(tr.querySelector(".row-qty").value || 0);
-    const rate = Number(tr.querySelector(".row-rate").value || 0);
-    const amt = qty * rate;
-    tr.querySelector(".row-amount").textContent = amt.toFixed(2);
-    totalQty += qty;
-    subTotal += amt;
-  });
-  const discount = Number(document.getElementById("sale-discount").value || 0);
-  const other = Number(document.getElementById("sale-other-charges").value || 0);
-  const net = Math.max(0, subTotal - discount + other);
-  document.getElementById("sale-total-qty").value = totalQty.toFixed(3);
-  document.getElementById("sale-sub-total").value = subTotal.toFixed(2);
-  document.getElementById("sale-net-total").value = net.toFixed(2);
-}
+$("party-clear").addEventListener("click", clearPartyForm);
+$("party-new").addEventListener("click", () => { clearPartyForm(); $("party-name").focus(); });
+$("party-search").addEventListener("click", () => {
+  openSearchModal(
+    "Search Parties",
+    [
+      { label: "Name", get: (r) => r.party_name },
+      { label: "City", get: (r) => r.city || "" },
+      { label: "Mobile", get: (r) => r.mobile || "" },
+      { label: "Opening Bal", get: (r) => fmt2(r.opening_balance) },
+    ],
+    (q) => api(`/api/parties?q=${encodeURIComponent(q)}`),
+    fillPartyForm
+  );
+});
 
-function addSaleRow(line = null) {
-  const tbody = document.getElementById("sale-items-body");
+// Shared Line Item Helper for Sale & Purchase
+function addTxRow(tbodyId, recalcFn, rowData = null) {
+  const tbody = $(tbodyId);
   const tr = document.createElement("tr");
   tr.innerHTML = `
-    <td class="row-sno" style="text-align:center;"></td>
+    <td class="sno-cell"></td>
     <td>
-      <input type="hidden" class="row-item-id" value="${line ? line.item_id : ""}" />
-      <input type="text" class="row-item-name" list="item-datalist" style="width:100%;" value="${line ? line.item_name : ""}" placeholder="Search item..." />
+      <input type="text" class="row-item" list="items-datalist" autocomplete="off" />
+      <input type="hidden" class="row-item-id" />
     </td>
-    <td><input type="text" class="row-unit" style="width:100%;" value="${line ? line.unit : "PCS"}" /></td>
-    <td><input type="number" step="0.001" class="row-qty num" style="width:100%;" value="${line ? Number(line.qty).toFixed(3) : "1.000"}" /></td>
-    <td><input type="number" step="0.01" class="row-rate num" style="width:100%;" value="${line ? Number(line.rate).toFixed(2) : "0.00"}" /></td>
-    <td class="row-amount num">0.00</td>
-    <td style="text-align:center;"><button type="button" class="btn btn-danger row-del" style="padding:3px 8px;">X</button></td>
+    <td><input type="text" class="row-qty num-2dec" /></td>
+    <td><input type="text" class="row-rate num-2dec" /></td>
+    <td><input type="text" class="row-amount num-2dec" readonly /></td>
+    <td><button type="button" class="btn-small row-del">X</button></td>
   `;
-  tr.querySelector(".row-item-name").addEventListener("input", (e) => {
-    const match = state.items.find((it) => it.item_name.toLowerCase() === e.target.value.trim().toLowerCase());
-    if (match) {
-      tr.querySelector(".row-item-id").value = match.id;
-      tr.querySelector(".row-unit").value = match.unit;
-      tr.querySelector(".row-rate").value = Number(match.sale_rate).toFixed(2);
-      recalcSaleTotals();
+  const itemInput = tr.querySelector(".row-item");
+  const itemIdInput = tr.querySelector(".row-item-id");
+  const qtyInput = tr.querySelector(".row-qty");
+  const rateInput = tr.querySelector(".row-rate");
+  const amtInput = tr.querySelector(".row-amount");
+
+  if (rowData) {
+    itemInput.value = rowData.item_name || "";
+    itemIdInput.value = rowData.item_id || "";
+    qtyInput.value = fmt2(rowData.qty);
+    rateInput.value = fmt2(rowData.rate);
+    amtInput.value = fmt2(rowData.amount);
+  }
+
+  itemInput.addEventListener("change", () => {
+    const found = state.items.find((i) => i.item_name.toLowerCase() === itemInput.value.trim().toLowerCase());
+    if (found) {
+      itemIdInput.value = found.id;
+      if (!rateInput.value) rateInput.value = fmt2(found.sale_rate);
+      recalcFn();
     }
   });
-  tr.querySelector(".row-qty").addEventListener("input", recalcSaleTotals);
-  tr.querySelector(".row-rate").addEventListener("input", recalcSaleTotals);
+  qtyInput.addEventListener("input", recalcFn);
+  rateInput.addEventListener("input", recalcFn);
   tr.querySelector(".row-del").addEventListener("click", () => {
     tr.remove();
-    recalcSaleTotals();
+    renumberRows(tbodyId);
+    recalcFn();
   });
+
   tbody.appendChild(tr);
-  recalcSaleTotals();
+  renumberRows(tbodyId);
 }
+
+function renumberRows(tbodyId) {
+  $(tbodyId).querySelectorAll("tr").forEach((tr, idx) => {
+    tr.querySelector(".sno-cell").textContent = idx + 1;
+  });
+}
+
+function recalcTx(tbodyId, subId, adjId, netId) {
+  let sub = 0;
+  $(tbodyId).querySelectorAll("tr").forEach((tr) => {
+    const q = Number(tr.querySelector(".row-qty").value) || 0;
+    const r = Number(tr.querySelector(".row-rate").value) || 0;
+    const amt = q * r;
+    tr.querySelector(".row-amount").value = (q || r) ? amt.toFixed(2) : "";
+    sub += amt;
+  });
+  const adj = Number($(adjId).value) || 0;
+  $(subId).value = sub ? sub.toFixed(2) : "";
+  $(netId).value = (sub || adj) ? (sub + adj).toFixed(2) : "";
+}
+
+function collectTxItems(tbodyId) {
+  const items = [];
+  $(tbodyId).querySelectorAll("tr").forEach((tr, idx) => {
+    const name = tr.querySelector(".row-item").value.trim();
+    const id = Number(tr.querySelector(".row-item-id").value);
+    const qty = Number(tr.querySelector(".row-qty").value) || 0;
+    const rate = Number(tr.querySelector(".row-rate").value) || 0;
+    if (name && id && qty > 0) {
+      items.push({ s_no: idx + 1, item_id: id, item_name: name, qty, rate });
+    }
+  });
+  return items;
+}
+
+function bindPartyLookup(inputId, idField, addrId, cityId, stateId, mobId) {
+  $(inputId).addEventListener("change", () => {
+    const found = state.parties.find((p) => p.party_name.toLowerCase() === $(inputId).value.trim().toLowerCase());
+    if (found) {
+      $(idField).value = found.id;
+      if (addrId) $(addrId).value = [found.address, found.address2].filter(Boolean).join(", ");
+      if (cityId) $(cityId).value = found.city || "";
+      if (stateId) $(stateId).value = found.state || "";
+      if (mobId) $(mobId).value = found.mobile || "";
+    }
+  });
+}
+
+// 3. SALE FORM
+bindPartyLookup("sale-party-input", "sale-party-id", "sale-party-address", "sale-party-city", "sale-party-state", "sale-party-mobile");
+$("sale-adj").addEventListener("input", () => recalcTx("sale-items-body", "sale-sub-total", "sale-adj", "sale-net-total"));
+$("sale-add-item").addEventListener("click", () => addTxRow("sale-items-body", () => recalcTx("sale-items-body", "sale-sub-total", "sale-adj", "sale-net-total")));
 
 function clearSaleForm() {
-  document.getElementById("sale-id").value = "";
-  document.getElementById("sale-party-id").value = "";
-  document.getElementById("sale-bill-no").value = "";
-  document.getElementById("sale-date").value = new Date().toISOString().slice(0, 10);
-  document.getElementById("sale-party-name").value = "";
-  document.getElementById("sale-party-address").value = "";
-  document.getElementById("sale-party-mobile").value = "";
-  document.getElementById("sale-party-gstin").value = "";
-  document.getElementById("sale-payment-mode").value = "Cash";
-  document.getElementById("sale-remarks").value = "";
-  document.getElementById("sale-discount").value = "0.00";
-  document.getElementById("sale-other-charges").value = "0.00";
-  document.getElementById("sale-items-body").innerHTML = "";
-  addSaleRow();
+  $("sale-id").value = "";
+  $("sale-party-input").value = "";
+  $("sale-party-id").value = "";
+  $("sale-party-address").value = "";
+  $("sale-party-city").value = "";
+  $("sale-party-state").value = "";
+  $("sale-party-mobile").value = "";
+  $("sale-bill-no").value = "";
+  $("sale-bill-date").value = "";
+  $("sale-items-body").innerHTML = "";
+  $("sale-sub-total").value = "";
+  $("sale-adj").value = "";
+  $("sale-net-total").value = "";
 }
 
-async function newSale() {
+async function newSaleForm() {
   clearSaleForm();
-  const data = await api("/api/sales/next-bill-no");
-  document.getElementById("sale-bill-no").value = data.next_bill_no;
+  try {
+    const res = await api("/api/sales/next-bill-no");
+    $("sale-bill-no").value = res.next_bill_no;
+  } catch (_) {}
+  addTxRow("sale-items-body", () => recalcTx("sale-items-body", "sale-sub-total", "sale-adj", "sale-net-total"));
 }
 
-document.getElementById("sale-party-name").addEventListener("input", (e) => {
-  const match = state.parties.find((p) => p.party_name.toLowerCase() === e.target.value.trim().toLowerCase());
-  if (match) {
-    document.getElementById("sale-party-id").value = match.id;
-    document.getElementById("sale-party-address").value = match.address;
-    document.getElementById("sale-party-mobile").value = match.mobile;
-    document.getElementById("sale-party-gstin").value = match.gstin;
-  }
-});
-
-document.getElementById("sale-discount").addEventListener("input", recalcSaleTotals);
-document.getElementById("sale-other-charges").addEventListener("input", recalcSaleTotals);
-document.getElementById("sale-add-row").addEventListener("click", () => addSaleRow());
+function fillSaleForm(s) {
+  $("sale-id").value = s.id;
+  $("sale-party-id").value = s.party_id;
+  $("sale-party-input").value = s.party_name || "";
+  $("sale-party-address").value = s.party_address || "";
+  $("sale-party-city").value = s.party_city || "";
+  $("sale-party-state").value = s.party_state || "";
+  $("sale-party-mobile").value = s.party_mobile || "";
+  $("sale-bill-no").value = s.bill_no || "";
+  $("sale-bill-date").value = s.bill_date || "";
+  $("sale-items-body").innerHTML = "";
+  (s.items || []).forEach((it) => addTxRow("sale-items-body", () => recalcTx("sale-items-body", "sale-sub-total", "sale-adj", "sale-net-total"), it));
+  $("sale-sub-total").value = fmt2(s.sub_total);
+  $("sale-adj").value = fmt2(s.adj_amount);
+  $("sale-net-total").value = fmt2(s.net_total);
+}
 
 function getSalePayload() {
-  const partyId = Number(document.getElementById("sale-party-id").value);
-  if (!partyId) throw new Error("Please select a valid Party from the searchable dropdown");
-
-  const items = [];
-  document.querySelectorAll("#sale-items-body tr").forEach((tr, idx) => {
-    const itemId = Number(tr.querySelector(".row-item-id").value);
-    const itemName = tr.querySelector(".row-item-name").value.trim();
-    if (!itemId || !itemName) throw new Error(`Row ${idx + 1}: Please select a valid Item`);
-    items.push({
-      s_no: idx + 1,
-      item_id: itemId,
-      item_name: itemName,
-      unit: tr.querySelector(".row-unit").value.trim() || "PCS",
-      qty: Number(tr.querySelector(".row-qty").value || 0),
-      rate: Number(tr.querySelector(".row-rate").value || 0),
-    });
-  });
-  if (items.length === 0) throw new Error("Add at least one line item");
-
   return {
-    bill_no: document.getElementById("sale-bill-no").value.trim(),
-    bill_date: document.getElementById("sale-date").value,
-    party_id: partyId,
-    party_name: document.getElementById("sale-party-name").value.trim(),
-    party_address: document.getElementById("sale-party-address").value.trim(),
-    party_mobile: document.getElementById("sale-party-mobile").value.trim(),
-    party_gstin: document.getElementById("sale-party-gstin").value.trim(),
-    payment_mode: document.getElementById("sale-payment-mode").value,
-    remarks: document.getElementById("sale-remarks").value.trim(),
-    discount_amount: Number(document.getElementById("sale-discount").value || 0),
-    other_charges: Number(document.getElementById("sale-other-charges").value || 0),
-    items,
+    bill_no: $("sale-bill-no").value.trim(),
+    bill_date: $("sale-bill-date").value,
+    party_id: Number($("sale-party-id").value),
+    party_name: $("sale-party-input").value.trim(),
+    party_address: $("sale-party-address").value.trim(),
+    party_city: $("sale-party-city").value.trim(),
+    party_state: $("sale-party-state").value.trim(),
+    party_mobile: $("sale-party-mobile").value.trim(),
+    adj_amount: numVal("sale-adj"),
+    items: collectTxItems("sale-items-body"),
   };
 }
 
-async function loadSales(q = "") {
-  const url = q ? `/api/sales?q=${encodeURIComponent(q)}` : "/api/sales";
-  state.sales = await api(url);
-  const tbody = document.getElementById("sales-table-body");
-  tbody.innerHTML = "";
-  state.sales.forEach((s) => {
-    const tr = document.createElement("tr");
-    tr.innerHTML = `
-      <td>${s.bill_no}</td>
-      <td>${s.bill_date}</td>
-      <td>${s.party_name}</td>
-      <td>${s.payment_mode}</td>
-      <td class="num">${Number(s.total_qty).toFixed(3)}</td>
-      <td class="num">${Number(s.net_total).toFixed(2)}</td>
-    `;
-    tr.addEventListener("click", () => {
-      document.getElementById("sale-id").value = s.id;
-      document.getElementById("sale-bill-no").value = s.bill_no;
-      document.getElementById("sale-date").value = s.bill_date;
-      document.getElementById("sale-party-id").value = s.party_id;
-      document.getElementById("sale-party-name").value = s.party_name;
-      document.getElementById("sale-party-address").value = s.party_address;
-      document.getElementById("sale-party-mobile").value = s.party_mobile;
-      document.getElementById("sale-party-gstin").value = s.party_gstin;
-      document.getElementById("sale-payment-mode").value = s.payment_mode;
-      document.getElementById("sale-remarks").value = s.remarks;
-      document.getElementById("sale-discount").value = Number(s.discount_amount).toFixed(2);
-      document.getElementById("sale-other-charges").value = Number(s.other_charges).toFixed(2);
-      document.getElementById("sale-items-body").innerHTML = "";
-      s.items.forEach((line) => addSaleRow(line));
-      recalcSaleTotals();
-    });
-    tbody.appendChild(tr);
-  });
-}
-
-document.getElementById("sale-new").addEventListener("click", () => newSale().catch((e) => showToast(e.message, "error")));
-document.getElementById("sale-clear").addEventListener("click", clearSaleForm);
-document.getElementById("sale-close").addEventListener("click", () => document.querySelector('[data-tab="items-view"]').click());
-document.getElementById("sale-refresh").addEventListener("click", () => loadSales());
-document.getElementById("sale-search-btn").addEventListener("click", () => {
-  loadSales(document.getElementById("sale-search-input").value);
-});
-document.getElementById("sale-search-input").addEventListener("input", (e) => loadSales(e.target.value));
-
-document.getElementById("sale-save").addEventListener("click", async () => {
+$("sale-save").addEventListener("click", async () => {
   try {
-    const saved = await api("/api/sales", { method: "POST", body: JSON.stringify(getSalePayload()) });
-    document.getElementById("sale-id").value = saved.id;
-    showToast("Sale bill saved");
-    await loadSales();
-  } catch (e) { showToast(e.message, "error"); }
+    const created = await api("/api/sales", { method: "POST", body: JSON.stringify(getSalePayload()) });
+    fillSaleForm(created);
+    showToast("Sale saved");
+  } catch (e) { showToast(e.message); }
 });
-
-document.getElementById("sale-update").addEventListener("click", async () => {
-  const id = document.getElementById("sale-id").value;
-  if (!id) return showToast("Select a sale bill from the table first", "error");
+$("sale-update").addEventListener("click", async () => {
+  const id = $("sale-id").value;
+  if (!id) return showToast("Select a sale bill first");
   try {
-    await api(`/api/sales/${id}`, { method: "PUT", body: JSON.stringify(getSalePayload()) });
-    showToast("Sale bill updated");
-    await loadSales();
-  } catch (e) { showToast(e.message, "error"); }
+    const updated = await api(`/api/sales/${id}`, { method: "PUT", body: JSON.stringify(getSalePayload()) });
+    fillSaleForm(updated);
+    showToast("Sale updated");
+  } catch (e) { showToast(e.message); }
 });
-
-document.getElementById("sale-delete").addEventListener("click", async () => {
-  const id = document.getElementById("sale-id").value;
-  if (!id) return showToast("Select a sale bill from the table first", "error");
-  if (!confirm("Delete this sale bill?")) return;
+$("sale-delete").addEventListener("click", async () => {
+  const id = $("sale-id").value;
+  if (!id) return showToast("Select a sale bill first");
   try {
     await api(`/api/sales/${id}`, { method: "DELETE" });
-    showToast("Sale bill deleted");
     clearSaleForm();
-    await loadSales();
-  } catch (e) { showToast(e.message, "error"); }
+    showToast("Sale deleted");
+  } catch (e) { showToast(e.message); }
+});
+$("sale-dchallan").addEventListener("click", () => {
+  const id = $("sale-id").value;
+  if (!id) return showToast("Save or select a sale bill first");
+  window.open(`/api/sales/${id}/pdf/d_challan`, "_blank");
+});
+$("sale-ratebill").addEventListener("click", () => {
+  const id = $("sale-id").value;
+  if (!id) return showToast("Save or select a sale bill first");
+  window.open(`/api/sales/${id}/pdf/rate_bill`, "_blank");
+});
+$("sale-clear").addEventListener("click", clearSaleForm);
+$("sale-new").addEventListener("click", newSaleForm);
+$("sale-search").addEventListener("click", () => {
+  openSearchModal(
+    "Search Sales",
+    [
+      { label: "Bill No.", get: (r) => r.bill_no },
+      { label: "Date", get: (r) => r.bill_date },
+      { label: "Party", get: (r) => r.party_name },
+      { label: "Net Total", get: (r) => fmt2(r.net_total) },
+    ],
+    (q) => api(`/api/sales?q=${encodeURIComponent(q)}`),
+    fillSaleForm
+  );
 });
 
-function openSalePdf(mode) {
-  const id = document.getElementById("sale-id").value;
-  if (!id) return showToast("Save or select a sale bill first", "error");
-  window.open(`/api/sales/${id}/pdf/${mode}`, "_blank");
+// 4. SALE REPORT
+function buildReportQuery(fromId, toId, partyId) {
+  const params = new URLSearchParams();
+  if ($(fromId).value) params.set("date_from", $(fromId).value);
+  if ($(toId).value) params.set("date_to", $(toId).value);
+  if ($(partyId).value) params.set("party_id", $(partyId).value);
+  return params.toString();
 }
 
-document.getElementById("sale-pdf-challan").addEventListener("click", () => openSalePdf("delivery_challan"));
-document.getElementById("sale-pdf-rate").addEventListener("click", () => openSalePdf("challan_rate"));
+$("sr-view").addEventListener("click", async () => {
+  try {
+    const qs = buildReportQuery("sr-date-from", "sr-date-to", "sr-party");
+    const rows = await api(`/api/sales${qs ? "?" + qs : ""}`);
+    const tbody = $("sr-body");
+    tbody.innerHTML = rows
+      .map((r, i) => `<tr><td>${i + 1}</td><td>${r.bill_date}</td><td>${r.bill_no}</td><td>${r.party_name}</td><td>${fmt2(r.net_total)}</td></tr>`)
+      .join("");
+  } catch (e) { showToast(e.message); }
+});
+$("sr-print").addEventListener("click", () => {
+  const qs = buildReportQuery("sr-date-from", "sr-date-to", "sr-party");
+  window.open(`/api/sales/report/pdf${qs ? "?" + qs : ""}`, "_blank");
+});
+$("sr-clear").addEventListener("click", () => {
+  $("sr-date-from").value = "";
+  $("sr-date-to").value = "";
+  $("sr-party").value = "";
+  $("sr-body").innerHTML = "";
+});
 
-// Initial Load
-(async () => {
-  await Promise.all([loadItems(), loadParties(), loadSales()]);
-  clearSaleForm();
-})();
+// 5. PURCHASE FORM
+bindPartyLookup("pur-party-input", "pur-party-id", "pur-party-address", "pur-party-city", "pur-party-state", "pur-party-mobile");
+$("pur-adj").addEventListener("input", () => recalcTx("pur-items-body", "pur-sub-total", "pur-adj", "pur-net-total"));
+$("pur-add-item").addEventListener("click", () => addTxRow("pur-items-body", () => recalcTx("pur-items-body", "pur-sub-total", "pur-adj", "pur-net-total")));
+
+function clearPurchaseForm() {
+  $("pur-id").value = "";
+  $("pur-party-input").value = "";
+  $("pur-party-id").value = "";
+  $("pur-party-address").value = "";
+  $("pur-party-city").value = "";
+  $("pur-party-state").value = "";
+  $("pur-party-mobile").value = "";
+  $("pur-bill-no").value = "";
+  $("pur-bill-date").value = "";
+  $("pur-items-body").innerHTML = "";
+  $("pur-sub-total").value = "";
+  $("pur-adj").value = "";
+  $("pur-net-total").value = "";
+}
+
+async function newPurchaseForm() {
+  clearPurchaseForm();
+  try {
+    const res = await api("/api/purchases/next-bill-no");
+    $("pur-bill-no").value = res.next_bill_no;
+  } catch (_) {}
+  addTxRow("pur-items-body", () => recalcTx("pur-items-body", "pur-sub-total", "pur-adj", "pur-net-total"));
+}
+
+function fillPurchaseForm(p) {
+  $("pur-id").value = p.id;
+  $("pur-party-id").value = p.party_id;
+  $("pur-party-input").value = p.party_name || "";
+  $("pur-party-address").value = p.party_address || "";
+  $("pur-party-city").value = p.party_city || "";
+  $("pur-party-state").value = p.party_state || "";
+  $("pur-party-mobile").value = p.party_mobile || "";
+  $("pur-bill-no").value = p.bill_no || "";
+  $("pur-bill-date").value = p.bill_date || "";
+  $("pur-items-body").innerHTML = "";
+  (p.items || []).forEach((it) => addTxRow("pur-items-body", () => recalcTx("pur-items-body", "pur-sub-total", "pur-adj", "pur-net-total"), it));
+  $("pur-sub-total").value = fmt2(p.sub_total);
+  $("pur-adj").value = fmt2(p.adj_amount);
+  $("pur-net-total").value = fmt2(p.net_total);
+}
+
+function getPurchasePayload() {
+  return {
+    bill_no: $("pur-bill-no").value.trim(),
+    bill_date: $("pur-bill-date").value,
+    party_id: Number($("pur-party-id").value),
+    party_name: $("pur-party-input").value.trim(),
+    party_address: $("pur-party-address").value.trim(),
+    party_city: $("pur-party-city").value.trim(),
+    party_state: $("pur-party-state").value.trim(),
+    party_mobile: $("pur-party-mobile").value.trim(),
+    adj_amount: numVal("pur-adj"),
+    items: collectTxItems("pur-items-body"),
+  };
+}
+
+$("pur-save").addEventListener("click", async () => {
+  try {
+    const created = await api("/api/purchases", { method: "POST", body: JSON.stringify(getPurchasePayload()) });
+    fillPurchaseForm(created);
+    showToast("Purchase saved");
+  } catch (e) { showToast(e.message); }
+});
+$("pur-update").addEventListener("click", async () => {
+  const id = $("pur-id").value;
+  if (!id) return showToast("Select a purchase bill first");
+  try {
+    const updated = await api(`/api/purchases/${id}`, { method: "PUT", body: JSON.stringify(getPurchasePayload()) });
+    fillPurchaseForm(updated);
+    showToast("Purchase updated");
+  } catch (e) { showToast(e.message); }
+});
+$("pur-delete").addEventListener("click", async () => {
+  const id = $("pur-id").value;
+  if (!id) return showToast("Select a purchase bill first");
+  try {
+    await api(`/api/purchases/${id}`, { method: "DELETE" });
+    clearPurchaseForm();
+    showToast("Purchase deleted");
+  } catch (e) { showToast(e.message); }
+});
+$("pur-print").addEventListener("click", () => {
+  const id = $("pur-id").value;
+  if (!id) return showToast("Save or select a purchase bill first");
+  window.open(`/api/purchases/${id}/pdf`, "_blank");
+});
+$("pur-clear").addEventListener("click", clearPurchaseForm);
+$("pur-new").addEventListener("click", newPurchaseForm);
+$("pur-search").addEventListener("click", () => {
+  openSearchModal(
+    "Search Purchases",
+    [
+      { label: "Bill No.", get: (r) => r.bill_no },
+      { label: "Date", get: (r) => r.bill_date },
+      { label: "Party", get: (r) => r.party_name },
+      { label: "Net Total", get: (r) => fmt2(r.net_total) },
+    ],
+    (q) => api(`/api/purchases?q=${encodeURIComponent(q)}`),
+    fillPurchaseForm
+  );
+});
+
+// 6. PURCHASE REPORT
+$("pr-view").addEventListener("click", async () => {
+  try {
+    const qs = buildReportQuery("pr-date-from", "pr-date-to", "pr-party");
+    const rows = await api(`/api/purchases${qs ? "?" + qs : ""}`);
+    $("pr-body").innerHTML = rows
+      .map((r, i) => `<tr><td>${i + 1}</td><td>${r.bill_date}</td><td>${r.bill_no}</td><td>${r.party_name}</td><td>${fmt2(r.net_total)}</td></tr>`)
+      .join("");
+  } catch (e) { showToast(e.message); }
+});
+$("pr-print").addEventListener("click", () => {
+  const qs = buildReportQuery("pr-date-from", "pr-date-to", "pr-party");
+  window.open(`/api/purchases/report/pdf${qs ? "?" + qs : ""}`, "_blank");
+});
+$("pr-clear").addEventListener("click", () => {
+  $("pr-date-from").value = "";
+  $("pr-date-to").value = "";
+  $("pr-party").value = "";
+  $("pr-body").innerHTML = "";
+});
+
+// 7. RECEIPT ENTRY
+bindPartyLookup("rec-party-input", "rec-party-id");
+function clearReceiptForm() {
+  $("rec-id").value = "";
+  $("rec-no").value = "";
+  $("rec-date").value = "";
+  $("rec-party-input").value = "";
+  $("rec-party-id").value = "";
+  $("rec-amount").value = "";
+  $("rec-mode").value = "";
+  $("rec-remark").value = "";
+}
+function fillReceiptForm(r) {
+  $("rec-id").value = r.id;
+  $("rec-no").value = r.receipt_no || "";
+  $("rec-date").value = r.receipt_date || "";
+  $("rec-party-id").value = r.party_id;
+  $("rec-party-input").value = r.party_name || "";
+  $("rec-amount").value = fmt2(r.amount);
+  $("rec-mode").value = r.payment_mode || "";
+  $("rec-remark").value = r.remark || "";
+}
+function getReceiptPayload() {
+  return {
+    receipt_no: $("rec-no").value.trim(),
+    receipt_date: $("rec-date").value,
+    party_id: Number($("rec-party-id").value),
+    party_name: $("rec-party-input").value.trim(),
+    amount: numVal("rec-amount"),
+    payment_mode: $("rec-mode").value || "Cash",
+    remark: $("rec-remark").value.trim(),
+  };
+}
+$("rec-save").addEventListener("click", async () => {
+  try {
+    const created = await api("/api/receipts", { method: "POST", body: JSON.stringify(getReceiptPayload()) });
+    fillReceiptForm(created);
+    showToast("Receipt saved");
+  } catch (e) { showToast(e.message); }
+});
+$("rec-update").addEventListener("click", async () => {
+  const id = $("rec-id").value;
+  if (!id) return showToast("Select a receipt first");
+  try {
+    const updated = await api(`/api/receipts/${id}`, { method: "PUT", body: JSON.stringify(getReceiptPayload()) });
+    fillReceiptForm(updated);
+    showToast("Receipt updated");
+  } catch (e) { showToast(e.message); }
+});
+$("rec-delete").addEventListener("click", async () => {
+  const id = $("rec-id").value;
+  if (!id) return showToast("Select a receipt first");
+  try {
+    await api(`/api/receipts/${id}`, { method: "DELETE" });
+    clearReceiptForm();
+    showToast("Receipt deleted");
+  } catch (e) { showToast(e.message); }
+});
+$("rec-print").addEventListener("click", () => {
+  const id = $("rec-id").value;
+  if (!id) return showToast("Save or select a receipt first");
+  window.open(`/api/receipts/${id}/pdf`, "_blank");
+});
+$("rec-clear").addEventListener("click", clearReceiptForm);
+$("rec-new").addEventListener("click", async () => {
+  clearReceiptForm();
+  try {
+    const res = await api("/api/receipts/next-no");
+    $("rec-no").value = res.next_no;
+  } catch (_) {}
+});
+$("rec-search").addEventListener("click", () => {
+  openSearchModal(
+    "Search Receipts",
+    [
+      { label: "Receipt No.", get: (r) => r.receipt_no },
+      { label: "Date", get: (r) => r.receipt_date },
+      { label: "Party", get: (r) => r.party_name },
+      { label: "Amount", get: (r) => fmt2(r.amount) },
+    ],
+    (q) => api(`/api/receipts?q=${encodeURIComponent(q)}`),
+    fillReceiptForm
+  );
+});
+
+// 8. PAYMENT ENTRY
+bindPartyLookup("pay-party-input", "pay-party-id");
+function clearPaymentForm() {
+  $("pay-id").value = "";
+  $("pay-no").value = "";
+  $("pay-date").value = "";
+  $("pay-party-input").value = "";
+  $("pay-party-id").value = "";
+  $("pay-amount").value = "";
+  $("pay-mode").value = "";
+  $("pay-remark").value = "";
+}
+function fillPaymentForm(p) {
+  $("pay-id").value = p.id;
+  $("pay-no").value = p.payment_no || "";
+  $("pay-date").value = p.payment_date || "";
+  $("pay-party-id").value = p.party_id;
+  $("pay-party-input").value = p.party_name || "";
+  $("pay-amount").value = fmt2(p.amount);
+  $("pay-mode").value = p.payment_mode || "";
+  $("pay-remark").value = p.remark || "";
+}
+function getPaymentPayload() {
+  return {
+    payment_no: $("pay-no").value.trim(),
+    payment_date: $("pay-date").value,
+    party_id: Number($("pay-party-id").value),
+    party_name: $("pay-party-input").value.trim(),
+    amount: numVal("pay-amount"),
+    payment_mode: $("pay-mode").value || "Cash",
+    remark: $("pay-remark").value.trim(),
+  };
+}
+$("pay-save").addEventListener("click", async () => {
+  try {
+    const created = await api("/api/payments", { method: "POST", body: JSON.stringify(getPaymentPayload()) });
+    fillPaymentForm(created);
+    showToast("Payment saved");
+  } catch (e) { showToast(e.message); }
+});
+$("pay-update").addEventListener("click", async () => {
+  const id = $("pay-id").value;
+  if (!id) return showToast("Select a payment first");
+  try {
+    const updated = await api(`/api/payments/${id}`, { method: "PUT", body: JSON.stringify(getPaymentPayload()) });
+    fillPaymentForm(updated);
+    showToast("Payment updated");
+  } catch (e) { showToast(e.message); }
+});
+$("pay-delete").addEventListener("click", async () => {
+  const id = $("pay-id").value;
+  if (!id) return showToast("Select a payment first");
+  try {
+    await api(`/api/payments/${id}`, { method: "DELETE" });
+    clearPaymentForm();
+    showToast("Payment deleted");
+  } catch (e) { showToast(e.message); }
+});
+$("pay-print").addEventListener("click", () => {
+  const id = $("pay-id").value;
+  if (!id) return showToast("Save or select a payment first");
+  window.open(`/api/payments/${id}/pdf`, "_blank");
+});
+$("pay-clear").addEventListener("click", clearPaymentForm);
+$("pay-new").addEventListener("click", async () => {
+  clearPaymentForm();
+  try {
+    const res = await api("/api/payments/next-no");
+    $("pay-no").value = res.next_no;
+  } catch (_) {}
+});
+$("pay-search").addEventListener("click", () => {
+  openSearchModal(
+    "Search Payments",
+    [
+      { label: "Payment No.", get: (r) => r.payment_no },
+      { label: "Date", get: (r) => r.payment_date },
+      { label: "Party", get: (r) => r.party_name },
+      { label: "Amount", get: (r) => fmt2(r.amount) },
+    ],
+    (q) => api(`/api/payments?q=${encodeURIComponent(q)}`),
+    fillPaymentForm
+  );
+});
+
+// Init
+bindNumericFormatting();
+loadItems();
+loadParties();
+
+// Enforce numeric-only input on mobile fields
+["party-mobile", "sale-party-mobile", "pur-party-mobile"].forEach((id) => {
+  const el = $(id);
+  if (el) {
+    el.setAttribute("inputmode", "numeric");
+    el.addEventListener("input", () => {
+      el.value = el.value.replace(/\D/g, "").slice(0, 15);
+    });
+  }
+});

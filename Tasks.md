@@ -45,3 +45,32 @@ Legend: `[ ]` Pending | `[/]` In Progress | `[x]` Completed
 - [x] Refactor **Party Master** in `app/static/index.html` to match the vertical reference layout
 - [x] Refactor **Sale Form** in `app/static/index.html` (and `app/static/app.js` if needed) to match the vertical reference layout and vertically stacked totals
 - [x] Run `pytest -v tests/test_e2e.py` using `.venv/bin/pytest` and verify all tests pass
+
+
+## Phase 2: Cloud-First Refactor & Expansion
+### 1. Documentation & Cloud Hosting
+- [x] Update `Tasks.md` with Phase 2 tasks in strict implementation order
+- [x] Update `Decisions.md` with cloud hosting evaluation (PythonAnywhere vs Render/Railway/Fly.io), 1/4th A4 print layout, white-labeling, global formatting, and separate search window decisions
+
+### 2. Global Rules & Shared Infrastructure
+- [x] Blank fields by default across all forms (no `0.00`, `0.000`, or pre-filled defaults)
+- [x] Left-aligned text & numeric inputs; auto-format numeric/amount/rate fields to 2 decimal places on blur/change
+- [x] Identical button sizes (`width`, `height`, `padding`) for all action buttons
+- [x] Separate Search window/modal for every form (not inline)
+- [x] 1/4th A4 (`105mm × 148.5mm`) print layout for all PDFs & no "Kanak Traders" branding anywhere
+
+### 3. Phase A: Updates to Existing Forms (Strict Order)
+- [x] **Item Form**: Only `Item Name`, `Sale Rate`, `Opening Stock`, `Remark`; form on left, alphabetical Item List (`SNo.`, `Item Name`) on right; separate Search modal
+- [x] **Party Form**: Only `Name`, `Address` (2 fields), `City`, `State`, `Mobile No.`, `Opening Balance`, `Remark`; form on left, alphabetical Party List (`SNo.`, `Party Name`) on right; separate Search modal
+- [x] **Sale Form**: Auto-generated `Bill No.`, Top Left (`Party` searchable dropdown, `Address`, `City`, `State`, `Mob.`), Top Right (`Bill No.`, `Date`), Line Items (`S.No`, `Item`, `Qty.`, `Rate`, `Amount` + `+New Item`), Bottom Right stacked totals (`Sub Total`, `Adj.`, `Net Total`), identical-size buttons (`Save`, `Update`, `Delete`, `D.Challan`, `Rate Bill`, `Search`, `Clear`, `New`), 1/4th A4 `D.Challan` & `Rate Bill` PDFs with no "Kanak Traders" text
+
+### 4. Phase B: New Forms (Strict Order)
+- [x] **Sale Report** (`SaleReport`): Filterable by date range / party, view & 1/4th A4 print/PDF
+- [x] **Purchase** (`Purchase`): Supplier party, auto-generated/editable bill no., line items, totals, CRUD, separate Search modal, 1/4th A4 print/PDF
+- [x] **Purchase Report** (`PurchaseReport`): Filterable by date range / party, view & 1/4th A4 print/PDF
+- [x] **Receipt Entry** (`ReceiptEntry`): Auto-generated voucher/receipt no., date, party, amount, mode/remark, CRUD, separate Search modal, 1/4th A4 print/PDF
+- [x] **Payment Entry** (`PaymentEntry`): Auto-generated voucher/payment no., date, party, amount, mode/remark, CRUD, separate Search modal, 1/4th A4 print/PDF
+
+### 5. Verification
+- [x] Expand `tests/test_e2e.py` to cover all updated & new endpoints, CRUD flows, alphabetical lists, and 1/4th A4 PDF outputs
+- [x] Run `.venv/bin/python -m pytest -v tests/test_e2e.py` and verify all tests pass

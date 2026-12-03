@@ -16,7 +16,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.db import init_tables
-from app.routers import items, parties, sales
+from app.routers import items, parties, payments, purchases, receipts, sales
 
 if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
     STATIC_DIR = Path(sys._MEIPASS) / "app" / "static"  # type: ignore[attr-defined]
@@ -34,6 +34,9 @@ app = FastAPI(title="Kanak Traders", version="1.0.0", lifespan=lifespan)
 app.include_router(items.router)
 app.include_router(parties.router)
 app.include_router(sales.router)
+app.include_router(purchases.router)
+app.include_router(receipts.router)
+app.include_router(payments.router)
 
 if STATIC_DIR.exists():
     app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")

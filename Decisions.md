@@ -30,3 +30,22 @@
 - **Alternatives Considered**:
   - *cx_Freeze / Nuitka*: Nuitka requires a C compiler toolchain and longer build times; cx_Freeze has less community support for bundling FastAPI + static assets.
 - **Rationale**: PyInstaller cleanly bundles Python, FastAPI, `fpdf2`, `sqlalchemy`, `pymysql`, and `app/static/` into a single `KanakTraders.exe` alongside `Database/` and `Reports/` in the `KanakTraders/` output folder.
+
+
+## 5. Strategic Shift: Cloud-First Deployment (EXE On Hold)
+- **Decision**: Pause `.exe` (PyInstaller + PyWebView) packaging and target a cloud-hosted web application.
+- **Hosting Evaluation**:
+  - **PythonAnywhere**: Simple for WSGI/Flask/Django, but FastAPI (ASGI) requires extra setup or paid tiers for custom ASGI/always-on tasks, and free tier has outbound/worker limits.
+  - **Render** *(Recommended for simplicity + free/low-cost start)*: Native ASGI (`uvicorn app.main:app --host 0.0.0.0 --port $PORT`), automatic GitHub deploys, managed PostgreSQL/MySQL add-ons or external DB, zero server maintenance.
+  - **Railway**: Very fast developer experience, native ASGI + built-in MySQL/PostgreSQL plugin in one project, usage-based pricing (~$5/mo hobby), great for persistent DB + FastAPI together.
+  - **Fly.io**: Great performance and edge routing, but requires `Dockerfile` + `fly.toml` management and slightly steeper ops curve.
+- **Recommendation**: Deploy FastAPI on **Render** or **Railway** (with Railway's built-in MySQL or Render + managed MySQL/PostgreSQL), using `uvicorn app.main:app`.
+
+## 6. Phase 2 UI, Search & Print Decisions
+- **Blank Fields by Default**: All form inputs start empty (`""`) with no `0.00` or `0.000` placeholders/defaults so users never accidentally save stale zeros.
+- **Left-Aligned & 2-Decimal Auto-Formatting**: All text and numeric inputs are left-aligned; numeric/rate/amount fields format to `2` decimal places on `blur`/`change` (e.g., `100` -> `100.00`).
+- **Identical Action Buttons**: All action buttons share a uniform CSS class with identical `width`, `height`, and `padding`.
+- **Separate Search Window/Modal**: Every master/transaction form opens a dedicated Search modal (with live filter + click-to-load) rather than embedding search tables inline.
+- **1/4th A4 Print Layout & White-Labeling**:
+  - All `fpdf2` PDFs use `format=(105, 148.5)` (A6 portrait = 1/4th of A4: `105mm × 148.5mm`) with compact margins (`5mm`), readable small fonts (`7pt–10pt`), and proportional column widths.
+  - All "Kanak Traders" / "For Kanak Traders" text is removed from every generated PDF.

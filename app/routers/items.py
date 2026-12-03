@@ -29,7 +29,7 @@ def list_items(q: Optional[str] = Query(default=None), db: Session = Depends(get
     if q and q.strip():
         term = f"%{q.strip()}%"
         query = query.filter(or_(Item.item_code.ilike(term), Item.item_name.ilike(term)))
-    return query.order_by(Item.id.desc()).all()
+    return query.order_by(Item.item_name.asc(), Item.id.asc()).all()
 
 
 @router.get("/{item_id}", response_model=ItemOut)
@@ -42,14 +42,19 @@ def get_item(item_id: int, db: Session = Depends(get_db)):
 
 @router.post("", response_model=ItemOut, status_code=status.HTTP_201_CREATED)
 def create_item(payload: ItemCreate, db: Session = Depends(get_db)):
-    item = Item(**payload.model_dump())
+    data = payload.model_dump()
+    if not data.get("item_code"):
+        last_item = db.query(Item).order_by(Item.id.desc()).first()
+        next_num = (last_item.id + 1) if last_item else 1
+        data["item_code"] = f"ITM-{next_num:04d}"
+    item = Item(**data)
     db.add(item)
     try:
         db.commit()
         db.refresh(item)
     except IntegrityError:
         db.rollback()
-        raise HTTPException(status_code=409, detail=f"Item code '{payload.item_code}' already exists")
+        raise HTTPException(status_code=409, detail=f"Item code '{data['item_code']}' already exists")
     return item
 
 
@@ -58,14 +63,17 @@ def update_item(item_id: int, payload: ItemUpdate, db: Session = Depends(get_db)
     item = db.query(Item).filter(Item.id == item_id).first()
     if not item:
         raise HTTPException(status_code=404, detail="Item not found")
-    for field, value in payload.model_dump().items():
+    data = payload.model_dump()
+    if not data.get("item_code"):
+        data["item_code"] = item.item_code
+    for field, value in data.items():
         setattr(item, field, value)
     try:
         db.commit()
         db.refresh(item)
     except IntegrityError:
         db.rollback()
-        raise HTTPException(status_code=409, detail=f"Item code '{payload.item_code}' already exists")
+        raise HTTPException(status_code=409, detail=f"Item code '{data['item_code']}' already exists")
     return item
 
 

@@ -1,203 +1,526 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Kanak Traders — Business Management</title>
-  <link rel="stylesheet" href="/static/styles.css?v=2" />
+  <title>Kanak Traders</title>
+  <link rel="stylesheet" href="/static/styles.css" />
 </head>
+
 <body>
   <header class="topbar">
-    <div class="brand">KANAK TRADERS</div>
+    <div class="brand">Kanak Traders</div>
     <nav class="nav-tabs">
-      <button class="nav-btn active" data-tab="items-view">Item Master</button>
-      <button class="nav-btn" data-tab="parties-view">Party Master</button>
-      <button class="nav-btn" data-tab="sales-view">Sale Form</button>
+      <button class="nav-btn active" data-view="item">Item</button>
+      <button class="nav-btn" data-view="party">Party</button>
+      <button class="nav-btn" data-view="sale">Sale</button>
+      <button class="nav-btn" data-view="sale-report">Sale Report</button>
+      <button class="nav-btn" data-view="purchase">Purchase</button>
+      <button class="nav-btn" data-view="purchase-report">Purchase Report</button>
+      <button class="nav-btn" data-view="receipt">Receipt Entry</button>
+      <button class="nav-btn" data-view="payment">Payment Entry</button>
     </nav>
   </header>
 
   <main class="container">
-    <!-- ITEM MASTER -->
-    <section id="items-view" class="tab-view">
-      <div class="card master-card">
-        <h2 class="card-title">Item Master</h2>
-        <input type="hidden" id="item-id" />
-        <div class="form-vertical">
-          <div class="field"><label>Item Code *</label><input id="item-code" type="text" /></div>
-          <div class="field"><label>Item Name *</label><input id="item-name" type="text" /></div>
-          <div class="field"><label>Unit *</label><input id="item-unit" type="text" value="PCS" /></div>
-          <div class="field"><label>Sale Rate</label><input id="item-sale-rate" type="number" step="0.01" value="0.00" /></div>
-          <div class="field"><label>Purchase Rate</label><input id="item-purchase-rate" type="number" step="0.01" value="0.00" /></div>
-          <div class="field"><label>Opening Stock</label><input id="item-opening-stock" type="number" step="0.001" value="0.000" /></div>
+    <!-- 1. ITEM FORM -->
+    <section id="view-item" class="view-panel active">
+      <div class="panel-title">Item Master</div>
+      <div class="split-layout">
+        <div>
+          <input type="hidden" id="item-id" />
+          <div class="form-stack">
+            <div class="form-row">
+              <label for="item-name">Item Name</label>
+              <input type="text" id="item-name" />
+            </div>
+            <div class="form-row">
+              <label for="item-sale-rate">Sale Rate</label>
+              <input type="text" id="item-sale-rate" class="num-2dec" />
+            </div>
+            <div class="form-row">
+              <label for="item-opening-stock">Opening Stock</label>
+              <input type="text" id="item-opening-stock" class="num-2dec" />
+            </div>
+            <div class="form-row">
+              <label for="item-remark">Remark</label>
+              <input type="text" id="item-remark" />
+            </div>
+          </div>
+          <div class="btn-bar">
+            <button class="btn-action btn-primary" id="item-save">Save</button>
+            <button class="btn-action" id="item-update">Update</button>
+            <button class="btn-action btn-danger" id="item-delete">Delete</button>
+            <button class="btn-action" id="item-search">Search</button>
+            <button class="btn-action" id="item-clear">Clear</button>
+            <button class="btn-action" id="item-new">New</button>
+          </div>
         </div>
-        <div class="btn-bar">
-          <button class="btn" id="item-new">New</button>
-          <button class="btn btn-primary" id="item-save">Save</button>
-          <button class="btn btn-success" id="item-update">Update</button>
-          <button class="btn btn-danger" id="item-delete">Delete</button>
-          <button class="btn" id="item-clear">Clear</button>
-          <button class="btn" id="item-search-btn">Search</button>
-          <button class="btn" id="item-close">Close</button>
+        <div>
+          <div class="list-box">
+            <table>
+              <thead>
+                <tr>
+                  <th style="width: 60px;">SNo.</th>
+                  <th>Item Name</th>
+                </tr>
+              </thead>
+              <tbody id="item-list-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. PARTY FORM -->
+    <section id="view-party" class="view-panel">
+      <div class="panel-title">Party Master</div>
+      <div class="split-layout">
+        <div>
+          <input type="hidden" id="party-id" />
+          <div class="form-stack">
+            <div class="form-row">
+              <label for="party-name">Name</label>
+              <input type="text" id="party-name" />
+            </div>
+            <div class="form-row">
+              <label for="party-address">Address</label>
+              <input type="text" id="party-address" />
+            </div>
+            <div class="form-row">
+              <label for="party-address2">Address 2</label>
+              <input type="text" id="party-address2" />
+            </div>
+            <div class="form-row">
+              <label for="party-city">City</label>
+              <input type="text" id="party-city" />
+            </div>
+            <div class="form-row">
+              <label for="party-state">State</label>
+              <input type="text" id="party-state" />
+            </div>
+            <div class="form-row">
+              <label for="party-mobile">Mobile No.</label>
+              <input type="text" id="party-mobile" />
+            </div>
+            <div class="form-row">
+              <label for="party-opening-balance">Opening Balance</label>
+              <input type="text" id="party-opening-balance" class="num-2dec" />
+            </div>
+            <div class="form-row">
+              <label for="party-remark">Remark</label>
+              <input type="text" id="party-remark" />
+            </div>
+          </div>
+          <div class="btn-bar">
+            <button class="btn-action btn-primary" id="party-save">Save</button>
+            <button class="btn-action" id="party-update">Update</button>
+            <button class="btn-action btn-danger" id="party-delete">Delete</button>
+            <button class="btn-action" id="party-search">Search</button>
+            <button class="btn-action" id="party-clear">Clear</button>
+            <button class="btn-action" id="party-new">New</button>
+          </div>
+        </div>
+        <div>
+          <div class="list-box">
+            <table>
+              <thead>
+                <tr>
+                  <th style="width: 60px;">SNo.</th>
+                  <th>Party Name</th>
+                </tr>
+              </thead>
+              <tbody id="party-list-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. SALE FORM -->
+    <section id="view-sale" class="view-panel">
+      <div class="panel-title">Sale</div>
+      <input type="hidden" id="sale-id" />
+      <div class="tx-header">
+        <div class="form-stack">
+          <div class="form-row">
+            <label for="sale-party-input">Party</label>
+            <div>
+              <input type="text" id="sale-party-input" class="compact-input" list="parties-datalist"
+                autocomplete="off" />
+              <input type="hidden" id="sale-party-id" />
+            </div>
+          </div>
+          <div class="form-row">
+            <label for="sale-party-address">Address</label>
+            <textarea id="sale-party-address" class="compact-input auto-expand" rows="1"></textarea>
+          </div>
+          <div class="form-row-inline-3">
+            <div class="inline-field">
+              <label for="sale-party-city">City</label>
+              <input type="text" id="sale-party-city" />
+            </div>
+            <div class="inline-field">
+              <label for="sale-party-state">State</label>
+              <input type="text" id="sale-party-state" />
+            </div>
+            <div class="inline-field">
+              <label for="sale-party-mobile">Mob.</label>
+              <input type="text" id="sale-party-mobile" />
+            </div>
+          </div>
+        </div>
+        <div class="form-stack">
+          <div class="form-row">
+            <label for="sale-bill-no">Bill No.</label>
+            <input type="text" id="sale-bill-no" class="bill-input" />
+          </div>
+          <div class="form-row">
+            <label for="sale-bill-date">Date</label>
+            <input type="date" id="sale-bill-date" class="date-input" />
+          </div>
         </div>
       </div>
 
-      <div class="card">
-        <div class="search-bar">
-          <input id="item-search-input" type="text" placeholder="Search items by code or name..." />
-          <button class="btn" id="item-refresh">Refresh</button>
-        </div>
+      <div class="tx-items-wrap compact-table">
         <table>
           <thead>
             <tr>
-              <th>Code</th><th>Item Name</th><th>Unit</th>
-              <th class="num">Sale Rate</th><th class="num">Purchase Rate</th><th class="num">Opening Stock</th>
+              <th style="width: 55px;">S.No</th>
+              <th>Item</th>
+              <th style="width: 110px;">Qty.</th>
+              <th style="width: 110px;">Rate</th>
+              <th style="width: 120px;">Amount</th>
+              <th style="width: 60px;">Del</th>
             </tr>
           </thead>
-          <tbody id="items-table-body"></tbody>
+          <tbody id="sale-items-body"></tbody>
+        </table>
+      </div>
+      <div style="margin-bottom: 10px;">
+        <button class="btn-small" id="sale-add-item">+New Item</button>
+      </div>
+
+      <div class="tx-footer">
+        <div class="btn-bar" style="margin-top: 0;">
+          <button class="btn-action btn-primary" id="sale-save">Save</button>
+          <button class="btn-action" id="sale-update">Update</button>
+          <button class="btn-action btn-danger" id="sale-delete">Delete</button>
+          <button class="btn-action btn-success" id="sale-dchallan">D.Challan</button>
+          <button class="btn-action btn-success" id="sale-ratebill">Rate Bill</button>
+          <button class="btn-action" id="sale-search">Search</button>
+          <button class="btn-action" id="sale-clear">Clear</button>
+          <button class="btn-action" id="sale-new">New</button>
+        </div>
+        <div class="totals-stack">
+          <div class="form-row">
+            <label for="sale-sub-total">Sub Total</label>
+            <input type="text" id="sale-sub-total" class="num-2dec" readonly />
+          </div>
+          <div class="form-row">
+            <label for="sale-adj">Adj.</label>
+            <input type="text" id="sale-adj" class="num-2dec" />
+          </div>
+          <div class="form-row">
+            <label for="sale-net-total">Net Total</label>
+            <input type="text" id="sale-net-total" class="num-2dec" readonly />
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. SALE REPORT -->
+    <section id="view-sale-report" class="view-panel">
+      <div class="panel-title">Sale Report</div>
+      <div class="filter-bar">
+        <div class="filter-field">
+          <label for="sr-date-from">From Date</label>
+          <input type="date" id="sr-date-from" />
+        </div>
+        <div class="filter-field">
+          <label for="sr-date-to">To Date</label>
+          <input type="date" id="sr-date-to" />
+        </div>
+        <div class="filter-field" style="min-width: 220px;">
+          <label for="sr-party">Party</label>
+          <select id="sr-party"></select>
+        </div>
+        <button class="btn-action btn-primary" id="sr-view">View</button>
+        <button class="btn-action btn-success" id="sr-print">Print PDF</button>
+        <button class="btn-action" id="sr-clear">Clear</button>
+      </div>
+      <div class="list-box">
+        <table>
+          <thead>
+            <tr>
+              <th style="width: 55px;">S.No</th>
+              <th style="width: 110px;">Date</th>
+              <th style="width: 120px;">Bill No.</th>
+              <th>Party</th>
+              <th style="width: 120px;">Net Total</th>
+            </tr>
+          </thead>
+          <tbody id="sr-body"></tbody>
         </table>
       </div>
     </section>
 
-    <!-- PARTY MASTER -->
-    <section id="parties-view" class="tab-view hidden">
-      <div class="card master-card">
-        <h2 class="card-title">Party Master</h2>
-        <input type="hidden" id="party-id" />
-        <div class="form-vertical">
-          <div class="field"><label>Party Code / ID *</label><input id="party-code" type="text" /></div>
-          <div class="field"><label>Party Name *</label><input id="party-name" type="text" /></div>
-          <div class="field"><label>Address</label><input id="party-address" type="text" /></div>
-          <div class="field"><label>City / State</label><input id="party-city-state" type="text" /></div>
-          <div class="field"><label>Mobile</label><input id="party-mobile" type="text" /></div>
-          <div class="field"><label>GSTIN</label><input id="party-gstin" type="text" /></div>
-          <div class="field"><label>Opening Balance</label><input id="party-opening-balance" type="number" step="0.01" value="0.00" /></div>
-          <div class="field">
-            <label>Party Type *</label>
-            <select id="party-type">
-              <option value="Customer">Customer</option>
-              <option value="Supplier">Supplier</option>
-              <option value="Both">Both</option>
-            </select>
+    <!-- 5. PURCHASE FORM -->
+    <section id="view-purchase" class="view-panel">
+      <div class="panel-title">Purchase</div>
+      <input type="hidden" id="pur-id" />
+      <div class="tx-header">
+        <div class="form-stack">
+          <div class="form-row">
+            <label for="pur-party-input">Party</label>
+            <div>
+              <input type="text" id="pur-party-input" class="compact-input" list="parties-datalist"
+                autocomplete="off" />
+              <input type="hidden" id="pur-party-id" />
+            </div>
+          </div>
+          <div class="form-row">
+            <label for="pur-party-address">Address</label>
+            <textarea id="pur-party-address" class="compact-input auto-expand" rows="1"></textarea>
+          </div>
+          <div class="form-row-inline-3">
+            <div class="inline-field">
+              <label for="pur-party-city">City</label>
+              <input type="text" id="pur-party-city" />
+            </div>
+            <div class="inline-field">
+              <label for="pur-party-state">State</label>
+              <input type="text" id="pur-party-state" />
+            </div>
+            <div class="inline-field">
+              <label for="pur-party-mobile">Mob.</label>
+              <input type="text" id="pur-party-mobile" />
+            </div>
           </div>
         </div>
-        <div class="btn-bar">
-          <button class="btn" id="party-new">New</button>
-          <button class="btn btn-primary" id="party-save">Save</button>
-          <button class="btn btn-success" id="party-update">Update</button>
-          <button class="btn btn-danger" id="party-delete">Delete</button>
-          <button class="btn" id="party-clear">Clear</button>
-          <button class="btn" id="party-search-btn">Search</button>
-          <button class="btn" id="party-close">Close</button>
+        <div class="form-stack">
+          <div class="form-row">
+            <label for="pur-bill-no">Bill No.</label>
+            <input type="text" id="pur-bill-no" class="bill-input" />
+          </div>
+          <div class="form-row">
+            <label for="pur-bill-date">Date</label>
+            <input type="date" id="pur-bill-date" class="date-input" />
+          </div>
         </div>
       </div>
 
-      <div class="card">
-        <div class="search-bar">
-          <input id="party-search-input" type="text" placeholder="Search parties by code, name, mobile, or city..." />
-          <button class="btn" id="party-refresh">Refresh</button>
-        </div>
+      <div class="tx-items-wrap compact-table">
         <table>
           <thead>
             <tr>
-              <th>Code</th><th>Party Name</th><th>City/State</th><th>Mobile</th><th>GSTIN</th><th>Type</th><th class="num">Opening Bal</th>
+              <th style="width: 55px;">S.No</th>
+              <th>Item</th>
+              <th style="width: 110px;">Qty.</th>
+              <th style="width: 110px;">Rate</th>
+              <th style="width: 120px;">Amount</th>
+              <th style="width: 60px;">Del</th>
             </tr>
           </thead>
-          <tbody id="parties-table-body"></tbody>
+          <tbody id="pur-items-body"></tbody>
+        </table>
+      </div>
+      <div style="margin-bottom: 10px;">
+        <button class="btn-small" id="pur-add-item">+New Item</button>
+      </div>
+
+      <div class="tx-footer">
+        <div class="btn-bar" style="margin-top: 0;">
+          <button class="btn-action btn-primary" id="pur-save">Save</button>
+          <button class="btn-action" id="pur-update">Update</button>
+          <button class="btn-action btn-danger" id="pur-delete">Delete</button>
+          <button class="btn-action btn-success" id="pur-print">Print PDF</button>
+          <button class="btn-action" id="pur-search">Search</button>
+          <button class="btn-action" id="pur-clear">Clear</button>
+          <button class="btn-action" id="pur-new">New</button>
+        </div>
+        <div class="totals-stack">
+          <div class="form-row">
+            <label for="pur-sub-total">Sub Total</label>
+            <input type="text" id="pur-sub-total" class="num-2dec" readonly />
+          </div>
+          <div class="form-row">
+            <label for="pur-adj">Adj.</label>
+            <input type="text" id="pur-adj" class="num-2dec" />
+          </div>
+          <div class="form-row">
+            <label for="pur-net-total">Net Total</label>
+            <input type="text" id="pur-net-total" class="num-2dec" readonly />
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. PURCHASE REPORT -->
+    <section id="view-purchase-report" class="view-panel">
+      <div class="panel-title">Purchase Report</div>
+      <div class="filter-bar">
+        <div class="filter-field">
+          <label for="pr-date-from">From Date</label>
+          <input type="date" id="pr-date-from" />
+        </div>
+        <div class="filter-field">
+          <label for="pr-date-to">To Date</label>
+          <input type="date" id="pr-date-to" />
+        </div>
+        <div class="filter-field" style="min-width: 220px;">
+          <label for="pr-party">Party</label>
+          <select id="pr-party"></select>
+        </div>
+        <button class="btn-action btn-primary" id="pr-view">View</button>
+        <button class="btn-action btn-success" id="pr-print">Print PDF</button>
+        <button class="btn-action" id="pr-clear">Clear</button>
+      </div>
+      <div class="list-box">
+        <table>
+          <thead>
+            <tr>
+              <th style="width: 55px;">S.No</th>
+              <th style="width: 110px;">Date</th>
+              <th style="width: 120px;">Bill No.</th>
+              <th>Party</th>
+              <th style="width: 120px;">Net Total</th>
+            </tr>
+          </thead>
+          <tbody id="pr-body"></tbody>
         </table>
       </div>
     </section>
 
-    <!-- SALE FORM -->
-    <section id="sales-view" class="tab-view hidden">
-      <div class="card">
-        <h2 class="card-title">Sale Form</h2>
-        <input type="hidden" id="sale-id" />
-        <input type="hidden" id="sale-party-id" />
-        <div class="form-vertical">
-          <div class="field"><label>Bill No *</label><input id="sale-bill-no" type="text" /></div>
-          <div class="field"><label>Date *</label><input id="sale-date" type="date" /></div>
-          <div class="field">
-            <label>Party Name (Searchable) *</label>
-            <input id="sale-party-name" list="party-datalist" placeholder="Type to search party..." />
-            <datalist id="party-datalist"></datalist>
-          </div>
-          <div class="field"><label>Address</label><input id="sale-party-address" type="text" readonly /></div>
-          <div class="field"><label>Mobile</label><input id="sale-party-mobile" type="text" readonly /></div>
-          <div class="field"><label>GSTIN</label><input id="sale-party-gstin" type="text" readonly /></div>
-          <div class="field">
-            <label>Payment Mode</label>
-            <select id="sale-payment-mode">
-              <option value="Cash">Cash</option>
-              <option value="Credit">Credit</option>
-              <option value="UPI">UPI</option>
-              <option value="Bank Transfer">Bank Transfer</option>
-            </select>
-          </div>
-          <div class="field"><label>Remarks</label><input id="sale-remarks" type="text" /></div>
+    <!-- 7. RECEIPT ENTRY -->
+    <section id="view-receipt" class="view-panel">
+      <div class="panel-title">Receipt Entry</div>
+      <input type="hidden" id="rec-id" />
+      <div class="voucher-top">
+        <div class="voucher-top-left">
+          <label for="rec-no">Rec No.</label>
+          <input type="text" id="rec-no" />
         </div>
-
-        <div style="margin-top:14px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-            <strong>Line Items</strong>
-            <button class="btn btn-primary" id="sale-add-row">+ Add Item Row</button>
-          </div>
-          <datalist id="item-datalist"></datalist>
-          <table>
-            <thead>
-              <tr>
-                <th style="width:50px;">S.No</th>
-                <th>Item Name (Searchable)</th>
-                <th style="width:90px;">Unit</th>
-                <th style="width:100px;" class="num">Qty</th>
-                <th style="width:110px;" class="num">Rate</th>
-                <th style="width:120px;" class="num">Amount</th>
-                <th style="width:60px;">Del</th>
-              </tr>
-            </thead>
-            <tbody id="sale-items-body"></tbody>
-          </table>
+        <div class="voucher-current-bal" id="rec-current-bal">Current Bal</div>
+      </div>
+      <div class="voucher-row">
+        <div class="voucher-field" style="width: 145px;">
+          <label for="rec-date">Rec Date</label>
+          <input type="date" id="rec-date" />
         </div>
-
-        <div class="totals-vertical">
-          <div class="field"><label>Total Qty</label><input id="sale-total-qty" type="text" readonly value="0.000" /></div>
-          <div class="field"><label>Sub Total</label><input id="sale-sub-total" type="text" readonly value="0.00" /></div>
-          <div class="field"><label>Discount</label><input id="sale-discount" type="number" step="0.01" value="0.00" /></div>
-          <div class="field"><label>Other Charges</label><input id="sale-other-charges" type="number" step="0.01" value="0.00" /></div>
-          <div class="field net-total-row"><label>Net Total</label><input id="sale-net-total" type="text" readonly value="0.00" /></div>
+        <div class="voucher-field" style="flex: 1.5; min-width: 220px;">
+          <label for="rec-party-input">Name of Client</label>
+          <input type="text" id="rec-party-input" list="parties-datalist" autocomplete="off" />
+          <input type="hidden" id="rec-party-id" />
         </div>
-
-        <div class="btn-bar">
-          <button class="btn" id="sale-new">New</button>
-          <button class="btn btn-primary" id="sale-save">Save</button>
-          <button class="btn btn-success" id="sale-update">Update</button>
-          <button class="btn btn-danger" id="sale-delete">Delete</button>
-          <button class="btn" id="sale-clear">Clear</button>
-          <button class="btn" id="sale-search-btn">Search</button>
-          <button class="btn" id="sale-close">Close</button>
-          <button class="btn btn-primary" id="sale-pdf-challan">Delivery Challan</button>
-          <button class="btn btn-success" id="sale-pdf-rate">Challan Rate</button>
+        <div class="voucher-field" style="width: 125px;">
+          <label for="rec-amount">Amount</label>
+          <input type="text" id="rec-amount" class="num-2dec" />
+        </div>
+        <div class="voucher-field" style="width: 110px;">
+          <label for="rec-mode">Mode</label>
+          <select id="rec-mode">
+            <option value=""></option>
+            <option value="Cash">Cash</option>
+            <option value="Bank">Bank</option>
+            <option value="UPI">UPI</option>
+            <option value="Cheque">Cheque</option>
+          </select>
+        </div>
+        <div class="voucher-field" style="flex: 1.5; min-width: 200px;">
+          <label for="rec-remark">Remark</label>
+          <input type="text" id="rec-remark" />
         </div>
       </div>
+      <div class="btn-bar">
+        <button class="btn-action btn-primary" id="rec-save">Save</button>
+        <button class="btn-action" id="rec-update">Update</button>
+        <button class="btn-action btn-danger" id="rec-delete">Delete</button>
+        <button class="btn-action btn-success" id="rec-print">Print PDF</button>
+        <button class="btn-action" id="rec-search">Search</button>
+        <button class="btn-action" id="rec-clear">Clear</button>
+        <button class="btn-action" id="rec-new">New</button>
+      </div>
+    </section>
 
-      <div class="card">
-        <div class="search-bar">
-          <input id="sale-search-input" type="text" placeholder="Search sales by Bill No or Party Name..." />
-          <button class="btn" id="sale-refresh">Refresh</button>
+    <!-- 8. PAYMENT ENTRY -->
+    <section id="view-payment" class="view-panel">
+      <div class="panel-title">Payment Entry</div>
+      <input type="hidden" id="pay-id" />
+      <div class="voucher-top">
+        <div class="voucher-top-left">
+          <label for="pay-no">Pay No.</label>
+          <input type="text" id="pay-no" />
         </div>
-        <table>
-          <thead>
-            <tr>
-              <th>Bill No</th><th>Date</th><th>Party Name</th><th>Payment</th>
-              <th class="num">Total Qty</th><th class="num">Net Total</th>
-            </tr>
-          </thead>
-          <tbody id="sales-table-body"></tbody>
-        </table>
+        <div class="voucher-current-bal" id="pay-current-bal">Current Bal</div>
+      </div>
+      <div class="voucher-row">
+        <div class="voucher-field" style="width: 145px;">
+          <label for="pay-date">Pay Date</label>
+          <input type="date" id="pay-date" />
+        </div>
+        <div class="voucher-field" style="flex: 1.5; min-width: 220px;">
+          <label for="pay-party-input">Name of Client</label>
+          <input type="text" id="pay-party-input" list="parties-datalist" autocomplete="off" />
+          <input type="hidden" id="pay-party-id" />
+        </div>
+        <div class="voucher-field" style="width: 125px;">
+          <label for="pay-amount">Amount</label>
+          <input type="text" id="pay-amount" class="num-2dec" />
+        </div>
+        <div class="voucher-field" style="width: 110px;">
+          <label for="pay-mode">Mode</label>
+          <select id="pay-mode">
+            <option value=""></option>
+            <option value="Cash">Cash</option>
+            <option value="Bank">Bank</option>
+            <option value="UPI">UPI</option>
+            <option value="Cheque">Cheque</option>
+          </select>
+        </div>
+        <div class="voucher-field" style="flex: 1.5; min-width: 200px;">
+          <label for="pay-remark">Remark</label>
+          <input type="text" id="pay-remark" />
+        </div>
+      </div>
+      <div class="btn-bar">
+        <button class="btn-action btn-primary" id="pay-save">Save</button>
+        <button class="btn-action" id="pay-update">Update</button>
+        <button class="btn-action btn-danger" id="pay-delete">Delete</button>
+        <button class="btn-action btn-success" id="pay-print">Print PDF</button>
+        <button class="btn-action" id="pay-search">Search</button>
+        <button class="btn-action" id="pay-clear">Clear</button>
+        <button class="btn-action" id="pay-new">New</button>
       </div>
     </section>
   </main>
 
+  <!-- Shared Datalists -->
+  <datalist id="parties-datalist"></datalist>
+  <datalist id="items-datalist"></datalist>
+
+  <!-- Separate Search Modal -->
+  <div id="search-modal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-header">
+        <strong id="search-modal-title">Search</strong>
+        <button class="btn-action" id="search-modal-close">Close</button>
+      </div>
+      <div style="margin-bottom: 10px;">
+        <input type="text" id="search-modal-input" placeholder="Type to filter..." />
+      </div>
+      <div class="modal-body">
+        <table>
+          <thead id="search-modal-head"></thead>
+          <tbody id="search-modal-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
   <div id="toast" class="toast"></div>
-  <script src="/static/app.js?v=2"></script>
+  <script src="/static/app.js"></script>
 </body>
+
 </html>

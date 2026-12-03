@@ -35,7 +35,7 @@ def test_health_and_ui(client: TestClient):
 
     ui = client.get("/")
     assert ui.status_code == 200
-    assert "KANAK TRADERS" in ui.text
+    assert "Kanak Traders" in ui.text
 
 
 def test_item_master_crud(client: TestClient):
@@ -146,3 +146,112 @@ def test_sale_crud_and_pdfs(client: TestClient):
     assert r_cr.status_code == 200
     assert r_cr.headers["content-type"] == "application/pdf"
     assert (REPORTS_DIR / "Challan_Rate_KT-0001.pdf").exists()
+
+
+def test_phase2_alphabetical_lists_and_new_fields(client):
+    # Create items out of alphabetical order
+    r1 = client.post("/api/items", json={"item_name": "Zebra Bolt", "sale_rate": 10.0, "opening_stock": 5.0, "remark": "R1"})
+    r2 = client.post("/api/items", json={"item_name": "Alpha Nut", "sale_rate": 20.0, "opening_stock": 15.0, "remark": "R2"})
+    assert r1.status_code == 201 and r2.status_code == 201
+    items = client.get("/api/items").json()
+    names = [i["item_name"] for i in items]
+    assert names.index("Alpha Nut") < names.index("Zebra Bolt")
+
+    # Create parties out of alphabetical order
+    p1 = client.post(
+        "/api/parties",
+        json={
+            "party_name": "Zed Traders",
+            "address": "Line 1",
+            "address2": "Line 2",
+            "city": "Jaipur",
+            "state": "RJ",
+            "mobile": "9999999999",
+            "opening_balance": 100.0,
+            "remark": "VIP",
+        },
+    )
+    p2 = client.post("/api/parties", json={"party_name": "Acme Corp", "city": "Delhi", "state": "DL"})
+    assert p1.status_code == 201 and p2.status_code == 201
+    parties = client.get("/api/parties").json()
+    pnames = [p["party_name"] for p in parties]
+    assert pnames.index("Acme Corp") < pnames.index("Zed Traders")
+
+
+def test_phase2_purchase_reports_receipt_payment_and_quarter_a4_pdfs(client):
+    item = client.post("/api/items", json={"item_name": "Copper Wire", "sale_rate": 150.0, "opening_stock": 10.0}).json()
+    party = client.post("/api/parties", json={"party_name": "Bharat Metals", "city": "Pune", "state": "MH"}).json()
+
+    # Sale + Sale Report PDF
+    sale = client.post(
+        "/api/sales",
+        json={
+            "bill_no": "KT-9001",
+            "bill_date": "2026-12-03",
+            "party_id": party["id"],
+            "party_name": party["party_name"],
+            "adj_amount": -10.0,
+            "items": [{"s_no": 1, "item_id": item["id"], "item_name": item["item_name"], "qty": 2, "rate": 150.0}],
+        },
+    )
+    assert sale.status_code == 201
+    sale_id = sale.json()["id"]
+    assert float(sale.json()["net_total"]) == 290.0
+
+    for mode in ("d_challan", "rate_bill"):
+        pdf_res = client.get(f"/api/sales/{sale_id}/pdf/{mode}")
+        assert pdf_res.status_code == 200
+        assert b"KANAK TRADERS" not in pdf_res.content.upper()
+
+    sr_pdf = client.get("/api/sales/report/pdf?date_from=2026-12-01&date_to=2026-12-31")
+    assert sr_pdf.status_code == 200 and sr_pdf.headers["content-type"] == "application/pdf"
+
+    # Purchase + Purchase Report PDF
+    pur = client.post(
+        "/api/purchases",
+        json={
+            "bill_no": "PUR-9001",
+            "bill_date": "2026-12-03",
+            "party_id": party["id"],
+            "party_name": party["party_name"],
+            "adj_amount": 5.0,
+            "items": [{"s_no": 1, "item_id": item["id"], "item_name": item["item_name"], "qty": 3, "rate": 100.0}],
+        },
+    )
+    assert pur.status_code == 201
+    pur_id = pur.json()["id"]
+    assert float(pur.json()["net_total"]) == 305.0
+    assert client.get(f"/api/purchases/{pur_id}/pdf").status_code == 200
+    assert client.get("/api/purchases/report/pdf").status_code == 200
+
+    # Receipt Entry
+    rec = client.post(
+        "/api/receipts",
+        json={
+            "receipt_no": "REC-9001",
+            "receipt_date": "2026-12-03",
+            "party_id": party["id"],
+            "party_name": party["party_name"],
+            "amount": 500.0,
+            "payment_mode": "UPI",
+            "remark": "Advance",
+        },
+    )
+    assert rec.status_code == 201
+    assert client.get(f"/api/receipts/{rec.json()['id']}/pdf").status_code == 200
+
+    # Payment Entry
+    pay = client.post(
+        "/api/payments",
+        json={
+            "payment_no": "PAY-9001",
+            "payment_date": "2026-12-03",
+            "party_id": party["id"],
+            "party_name": party["party_name"],
+            "amount": 250.0,
+            "payment_mode": "Cash",
+            "remark": "Settled",
+        },
+    )
+    assert pay.status_code == 201
+    assert client.get(f"/api/payments/{pay.json()['id']}/pdf").status_code == 200

@@ -7,7 +7,7 @@ import os
 from pathlib import Path
 from typing import Generator
 
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -72,11 +72,40 @@ engine = _build_engine()
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 
+def _ensure_columns() -> None:
+    """Add any missing columns on existing tables (lightweight schema evolution)."""
+    migrations = {
+        "items": [("remark", "VARCHAR(255) NOT NULL DEFAULT ''")],
+        "parties": [
+            ("address2", "VARCHAR(255) NOT NULL DEFAULT ''"),
+            ("city", "VARCHAR(120) NOT NULL DEFAULT ''"),
+            ("state", "VARCHAR(120) NOT NULL DEFAULT ''"),
+            ("remark", "VARCHAR(255) NOT NULL DEFAULT ''"),
+        ],
+        "sales": [
+            ("party_city", "VARCHAR(120) NOT NULL DEFAULT ''"),
+            ("party_state", "VARCHAR(120) NOT NULL DEFAULT ''"),
+            ("adj_amount", "NUMERIC(14, 2) NOT NULL DEFAULT 0.00"),
+        ],
+    }
+    inspector = inspect(engine)
+    existing_tables = set(inspector.get_table_names())
+    with engine.begin() as conn:
+        for table_name, cols in migrations.items():
+            if table_name not in existing_tables:
+                continue
+            existing_cols = {c["name"] for c in inspector.get_columns(table_name)}
+            for col_name, col_def in cols:
+                if col_name not in existing_cols:
+                    conn.execute(text(f"ALTER TABLE {table_name} ADD COLUMN {col_name} {col_def}"))
+
+
 def init_tables() -> None:
     """Create all database tables if they do not exist."""
     from app import models  # noqa: F401
 
     Base.metadata.create_all(bind=engine)
+    _ensure_columns()
 
 
 def get_db() -> Generator[Session, None, None]:
