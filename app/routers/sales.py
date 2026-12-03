@@ -61,9 +61,16 @@ def get_next_bill_no():
 def list_sales():
     db = get_db_session()
     q = request.args.get("q")
+    report_mode = (request.args.get("report_mode") or "").lower()
     date_from = request.args.get("date_from")
     date_to = request.args.get("date_to")
     party_id = request.args.get("party_id", type=int)
+
+    if report_mode == "datewise":
+        party_id = None
+    elif report_mode == "partywise":
+        date_from = None
+        date_to = None
 
     query = db.query(Sale).options(joinedload(Sale.items))
     if q and q.strip():
@@ -83,9 +90,16 @@ def list_sales():
 def download_sale_report_pdf():
     db = get_db_session()
     q = request.args.get("q")
+    report_mode = (request.args.get("report_mode") or "").lower() or None
     date_from_str = request.args.get("date_from")
     date_to_str = request.args.get("date_to")
     party_id = request.args.get("party_id", type=int)
+
+    if report_mode == "datewise":
+        party_id = None
+    elif report_mode == "partywise":
+        date_from_str = None
+        date_to_str = None
 
     date_from = date.fromisoformat(date_from_str) if date_from_str else None
     date_to = date.fromisoformat(date_to_str) if date_to_str else None
@@ -98,10 +112,20 @@ def download_sale_report_pdf():
         query = query.filter(Sale.bill_date >= date_from)
     if date_to:
         query = query.filter(Sale.bill_date <= date_to)
+    party_name = None
     if party_id:
         query = query.filter(Sale.party_id == party_id)
+        party_obj = db.query(Party).filter(Party.id == party_id).first()
+        party_name = party_obj.name if party_obj else None
     rows = query.order_by(Sale.bill_date.asc(), Sale.id.asc()).all()
-    pdf_path = generate_report_pdf("Sale Report", rows, date_from=date_from, date_to=date_to)
+    pdf_path = generate_report_pdf(
+        "Sale Report",
+        rows,
+        date_from=date_from,
+        date_to=date_to,
+        report_mode=report_mode,
+        party_name=party_name,
+    )
     return send_file(
         str(pdf_path),
         mimetype="application/pdf",

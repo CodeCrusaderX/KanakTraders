@@ -233,6 +233,20 @@
     <!-- 4. SALE REPORT -->
     <section id="view-sale-report" class="view-panel">
       <div class="panel-title">Sale Report</div>
+      <div class="filter-bar" style="margin-bottom: 8px;">
+        <div class="filter-field" style="flex-direction: row; align-items: center; gap: 14px;">
+          <label style="margin: 0; font-weight: 600;">Report Type:</label>
+          <label style="display: inline-flex; align-items: center; gap: 5px; font-weight: 500; cursor: pointer;">
+            <input type="radio" name="sr-mode" value="datewise" checked /> DateWise
+          </label>
+          <label style="display: inline-flex; align-items: center; gap: 5px; font-weight: 500; cursor: pointer;">
+            <input type="radio" name="sr-mode" value="partywise" /> PartyWise
+          </label>
+          <label style="display: inline-flex; align-items: center; gap: 5px; font-weight: 500; cursor: pointer;">
+            <input type="radio" name="sr-mode" value="datewisepartywise" /> DateWisePartyWise
+          </label>
+        </div>
+      </div>
       <div class="filter-bar">
         <div class="filter-field">
           <label for="sr-date-from">From Date</label>
@@ -360,6 +374,20 @@
     <!-- 6. PURCHASE REPORT -->
     <section id="view-purchase-report" class="view-panel">
       <div class="panel-title">Purchase Report</div>
+      <div class="filter-bar" style="margin-bottom: 8px;">
+        <div class="filter-field" style="flex-direction: row; align-items: center; gap: 14px;">
+          <label style="margin: 0; font-weight: 600;">Report Type:</label>
+          <label style="display: inline-flex; align-items: center; gap: 5px; font-weight: 500; cursor: pointer;">
+            <input type="radio" name="pr-mode" value="datewise" checked /> DateWise
+          </label>
+          <label style="display: inline-flex; align-items: center; gap: 5px; font-weight: 500; cursor: pointer;">
+            <input type="radio" name="pr-mode" value="partywise" /> PartyWise
+          </label>
+          <label style="display: inline-flex; align-items: center; gap: 5px; font-weight: 500; cursor: pointer;">
+            <input type="radio" name="pr-mode" value="datewisepartywise" /> DateWisePartyWise
+          </label>
+        </div>
+      </div>
       <div class="filter-bar">
         <div class="filter-field">
           <label for="pr-date-from">From Date</label>

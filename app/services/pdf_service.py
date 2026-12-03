@@ -167,7 +167,14 @@ def generate_purchase_pdf(purchase) -> Path:
     return output_path
 
 
-def generate_report_pdf(title: str, rows: list, date_from=None, date_to=None) -> Path:
+def generate_report_pdf(
+    title: str,
+    rows: list,
+    date_from=None,
+    date_to=None,
+    report_mode: str | None = None,
+    party_name: str | None = None,
+) -> Path:
     """Generate 1/4th A4 Sale Report or Purchase Report PDF."""
     REPORTS_DIR.mkdir(parents=True, exist_ok=True)
     filename = f"{_safe_filename(title)}.pdf"
@@ -176,6 +183,19 @@ def generate_report_pdf(title: str, rows: list, date_from=None, date_to=None) ->
     pdf = _new_quarter_a4_pdf()
     pdf.set_font("Helvetica", "B", 10)
     pdf.cell(USABLE_W, 5.5, title.upper(), new_x="LMARGIN", new_y="NEXT", align="C")
+
+    mode_labels = {
+        "datewise": "DateWise",
+        "partywise": "PartyWise",
+        "datewisepartywise": "DateWisePartyWise",
+    }
+    if report_mode in mode_labels:
+        pdf.set_font("Helvetica", "B", 7)
+        pdf.cell(USABLE_W, 4, f"Report Type: {mode_labels[report_mode]}", new_x="LMARGIN", new_y="NEXT", align="C")
+
+    if party_name:
+        pdf.set_font("Helvetica", "", 7)
+        pdf.cell(USABLE_W, 4, f"Party: {party_name}", new_x="LMARGIN", new_y="NEXT", align="C")
 
     if date_from or date_to:
         pdf.set_font("Helvetica", "", 7)

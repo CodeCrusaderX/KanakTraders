@@ -552,17 +552,48 @@ $("sale-search").addEventListener("click", () => {
 });
 
 // 4. SALE REPORT
-function buildReportQuery(fromId, toId, partyId) {
+function getReportMode(modeName) {
+  const checked = document.querySelector(`input[name="${modeName}"]:checked`);
+  return checked ? checked.value : "datewise";
+}
+
+function syncReportModeInputs(modeName, fromId, toId, partyId) {
+  const mode = getReportMode(modeName);
+  const useDates = mode === "datewise" || mode === "datewisepartywise";
+  const useParty = mode === "partywise" || mode === "datewisepartywise";
+  $(fromId).disabled = !useDates;
+  $(toId).disabled = !useDates;
+  $(partyId).disabled = !useParty;
+}
+
+function bindReportMode(modeName, fromId, toId, partyId) {
+  document.querySelectorAll(`input[name="${modeName}"]`).forEach((radio) => {
+    radio.addEventListener("change", () => syncReportModeInputs(modeName, fromId, toId, partyId));
+  });
+  syncReportModeInputs(modeName, fromId, toId, partyId);
+}
+
+function buildReportQuery(modeName, fromId, toId, partyId) {
+  const mode = getReportMode(modeName);
   const params = new URLSearchParams();
-  if ($(fromId).value) params.set("date_from", $(fromId).value);
-  if ($(toId).value) params.set("date_to", $(toId).value);
-  if ($(partyId).value) params.set("party_id", $(partyId).value);
+  params.set("report_mode", mode);
+  if ((mode === "datewise" || mode === "datewisepartywise") && $(fromId).value) {
+    params.set("date_from", $(fromId).value);
+  }
+  if ((mode === "datewise" || mode === "datewisepartywise") && $(toId).value) {
+    params.set("date_to", $(toId).value);
+  }
+  if ((mode === "partywise" || mode === "datewisepartywise") && $(partyId).value) {
+    params.set("party_id", $(partyId).value);
+  }
   return params.toString();
 }
 
+bindReportMode("sr-mode", "sr-date-from", "sr-date-to", "sr-party");
+
 $("sr-view").addEventListener("click", async () => {
   try {
-    const qs = buildReportQuery("sr-date-from", "sr-date-to", "sr-party");
+    const qs = buildReportQuery("sr-mode", "sr-date-from", "sr-date-to", "sr-party");
     const rows = await api(`/api/sales${qs ? "?" + qs : ""}`);
     const tbody = $("sr-body");
     tbody.innerHTML = rows
@@ -571,14 +602,17 @@ $("sr-view").addEventListener("click", async () => {
   } catch (e) { showToast(e.message); }
 });
 $("sr-print").addEventListener("click", () => {
-  const qs = buildReportQuery("sr-date-from", "sr-date-to", "sr-party");
+  const qs = buildReportQuery("sr-mode", "sr-date-from", "sr-date-to", "sr-party");
   window.open(`/api/sales/report/pdf${qs ? "?" + qs : ""}`, "_blank");
 });
 $("sr-clear").addEventListener("click", () => {
+  const def = document.querySelector('input[name="sr-mode"][value="datewise"]');
+  if (def) def.checked = true;
   $("sr-date-from").value = "";
   $("sr-date-to").value = "";
   $("sr-party").value = "";
   $("sr-body").innerHTML = "";
+  syncReportModeInputs("sr-mode", "sr-date-from", "sr-date-to", "sr-party");
 });
 
 // 5. PURCHASE FORM
@@ -691,9 +725,11 @@ $("pur-search").addEventListener("click", () => {
 });
 
 // 6. PURCHASE REPORT
+bindReportMode("pr-mode", "pr-date-from", "pr-date-to", "pr-party");
+
 $("pr-view").addEventListener("click", async () => {
   try {
-    const qs = buildReportQuery("pr-date-from", "pr-date-to", "pr-party");
+    const qs = buildReportQuery("pr-mode", "pr-date-from", "pr-date-to", "pr-party");
     const rows = await api(`/api/purchases${qs ? "?" + qs : ""}`);
     $("pr-body").innerHTML = rows
       .map((r, i) => `<tr><td>${i + 1}</td><td>${r.bill_date}</td><td>${r.bill_no}</td><td>${r.party_name}</td><td>${fmt2(r.net_total)}</td></tr>`)
@@ -701,14 +737,17 @@ $("pr-view").addEventListener("click", async () => {
   } catch (e) { showToast(e.message); }
 });
 $("pr-print").addEventListener("click", () => {
-  const qs = buildReportQuery("pr-date-from", "pr-date-to", "pr-party");
+  const qs = buildReportQuery("pr-mode", "pr-date-from", "pr-date-to", "pr-party");
   window.open(`/api/purchases/report/pdf${qs ? "?" + qs : ""}`, "_blank");
 });
 $("pr-clear").addEventListener("click", () => {
+  const def = document.querySelector('input[name="pr-mode"][value="datewise"]');
+  if (def) def.checked = true;
   $("pr-date-from").value = "";
   $("pr-date-to").value = "";
   $("pr-party").value = "";
   $("pr-body").innerHTML = "";
+  syncReportModeInputs("pr-mode", "pr-date-from", "pr-date-to", "pr-party");
 });
 
 // 7. RECEIPT ENTRY
