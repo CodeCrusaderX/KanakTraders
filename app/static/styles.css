@@ -152,7 +152,7 @@ input[readonly] {
 }
 
 .btn-action {
-  width: 96px;
+  width: 82px;
   height: 34px;
   padding: 0 8px;
   border: 1px solid var(--border);
