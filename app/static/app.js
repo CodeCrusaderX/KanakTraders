@@ -230,6 +230,7 @@ $("item-update").addEventListener("click", async () => {
 $("item-delete").addEventListener("click", async () => {
   const id = $("item-id").value;
   if (!id) return showToast("Select an item first");
+  if (!confirm("Are you sure you want to delete this item?")) return;
   try {
     await api(`/api/items/${id}`, { method: "DELETE" });
     await loadItems();
@@ -315,6 +316,7 @@ $("party-update").addEventListener("click", async () => {
 $("party-delete").addEventListener("click", async () => {
   const id = $("party-id").value;
   if (!id) return showToast("Select a party first");
+  if (!confirm("Are you sure you want to delete this party?")) return;
   try {
     await api(`/api/parties/${id}`, { method: "DELETE" });
     await loadParties();
@@ -516,6 +518,7 @@ $("sale-update").addEventListener("click", async () => {
 $("sale-delete").addEventListener("click", async () => {
   const id = $("sale-id").value;
   if (!id) return showToast("Select a sale bill first");
+  if (!confirm("Are you sure you want to delete this sale bill?")) return;
   try {
     await api(`/api/sales/${id}`, { method: "DELETE" });
     clearSaleForm();
@@ -659,6 +662,7 @@ $("pur-update").addEventListener("click", async () => {
 $("pur-delete").addEventListener("click", async () => {
   const id = $("pur-id").value;
   if (!id) return showToast("Select a purchase bill first");
+  if (!confirm("Are you sure you want to delete this purchase bill?")) return;
   try {
     await api(`/api/purchases/${id}`, { method: "DELETE" });
     clearPurchaseForm();
@@ -759,6 +763,7 @@ $("rec-update").addEventListener("click", async () => {
 $("rec-delete").addEventListener("click", async () => {
   const id = $("rec-id").value;
   if (!id) return showToast("Select a receipt first");
+  if (!confirm("Are you sure you want to delete this receipt?")) return;
   try {
     await api(`/api/receipts/${id}`, { method: "DELETE" });
     clearReceiptForm();
@@ -844,6 +849,7 @@ $("pay-update").addEventListener("click", async () => {
 $("pay-delete").addEventListener("click", async () => {
   const id = $("pay-id").value;
   if (!id) return showToast("Select a payment first");
+  if (!confirm("Are you sure you want to delete this payment?")) return;
   try {
     await api(`/api/payments/${id}`, { method: "DELETE" });
     clearPaymentForm();
