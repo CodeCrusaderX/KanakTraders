@@ -13,6 +13,8 @@ from app.routers._helpers import ApiError, get_db_session, validate_body
 from app.schemas import PaymentCreate, PaymentOut, PaymentUpdate
 from app.services.pdf_service import generate_voucher_pdf
 
+from app.utils import next_sequential_no
+
 bp = Blueprint("payments", __name__, url_prefix="/api/payments")
 
 
@@ -62,14 +64,16 @@ def create_payment():
     party = db.query(Party).filter(Party.id == payload.party_id).first()
     if not party:
         raise ApiError(404, "Selected party not found")
-    row = Payment(**payload.model_dump())
+    data = payload.model_dump()
+    data["payment_no"] = (payload.payment_no or "").strip() or next_sequential_no(db, Payment, "payment_no")
+    row = Payment(**data)
     db.add(row)
     try:
         db.commit()
         db.refresh(row)
     except IntegrityError as exc:
         db.rollback()
-        raise ApiError(409, f"Payment No '{payload.payment_no}' already exists") from exc
+        raise ApiError(409, f"Payment No '{data['payment_no']}' already exists") from exc
     return jsonify(PaymentOut.model_validate(row).model_dump(mode="json")), 201
 
 

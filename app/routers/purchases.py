@@ -15,6 +15,8 @@ from app.routers._helpers import ApiError, get_db_session, validate_body
 from app.schemas import PurchaseCreate, PurchaseOut, PurchaseUpdate
 from app.services.pdf_service import generate_purchase_pdf, generate_report_pdf
 
+from app.utils import next_sequential_no
+
 bp = Blueprint("purchases", __name__, url_prefix="/api/purchases")
 
 
@@ -122,9 +124,10 @@ def create_purchase():
     if not party:
         raise ApiError(404, "Selected party not found")
 
+    bill_no = (payload.bill_no or "").strip() or next_sequential_no(db, Purchase, "bill_no")
     total_qty, sub_total, net_total, line_models = _compute_totals(payload)
     purchase = Purchase(
-        bill_no=payload.bill_no.strip(),
+        bill_no=bill_no,
         bill_date=payload.bill_date,
         party_id=payload.party_id,
         party_name=payload.party_name.strip(),
@@ -145,7 +148,7 @@ def create_purchase():
         db.refresh(purchase)
     except IntegrityError as exc:
         db.rollback()
-        raise ApiError(409, f"Bill No '{payload.bill_no}' already exists") from exc
+        raise ApiError(409, f"Bill No '{bill_no}' already exists") from exc
     created = db.query(Purchase).options(joinedload(Purchase.items)).filter(Purchase.id == purchase.id).first()
     return jsonify(PurchaseOut.model_validate(created).model_dump(mode="json")), 201
 

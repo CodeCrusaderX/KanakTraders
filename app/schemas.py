@@ -126,7 +126,7 @@ class SaleBase(BaseModel):
 
 
 class SaleCreate(SaleBase):
-    pass
+    bill_no: str | None = Field(default=None, max_length=32)
 
 
 class SaleUpdate(SaleBase):
@@ -185,7 +185,7 @@ class PurchaseBase(BaseModel):
 
 
 class PurchaseCreate(PurchaseBase):
-    pass
+    bill_no: str | None = Field(default=None, max_length=32)
 
 
 class PurchaseUpdate(PurchaseBase):
@@ -222,7 +222,7 @@ class ReceiptBase(BaseModel):
 
 
 class ReceiptCreate(ReceiptBase):
-    pass
+    receipt_no: str | None = Field(default=None, max_length=32)
 
 
 class ReceiptUpdate(ReceiptBase):
@@ -245,7 +245,7 @@ class PaymentBase(BaseModel):
 
 
 class PaymentCreate(PaymentBase):
-    pass
+    payment_no: str | None = Field(default=None, max_length=32)
 
 
 class PaymentUpdate(PaymentBase):

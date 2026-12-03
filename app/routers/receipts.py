@@ -13,6 +13,8 @@ from app.routers._helpers import ApiError, get_db_session, validate_body
 from app.schemas import ReceiptCreate, ReceiptOut, ReceiptUpdate
 from app.services.pdf_service import generate_voucher_pdf
 
+from app.utils import next_sequential_no
+
 bp = Blueprint("receipts", __name__, url_prefix="/api/receipts")
 
 
@@ -62,14 +64,16 @@ def create_receipt():
     party = db.query(Party).filter(Party.id == payload.party_id).first()
     if not party:
         raise ApiError(404, "Selected party not found")
-    row = Receipt(**payload.model_dump())
+    data = payload.model_dump()
+    data["receipt_no"] = (payload.receipt_no or "").strip() or next_sequential_no(db, Receipt, "receipt_no")
+    row = Receipt(**data)
     db.add(row)
     try:
         db.commit()
         db.refresh(row)
     except IntegrityError as exc:
         db.rollback()
-        raise ApiError(409, f"Receipt No '{payload.receipt_no}' already exists") from exc
+        raise ApiError(409, f"Receipt No '{data['receipt_no']}' already exists") from exc
     return jsonify(ReceiptOut.model_validate(row).model_dump(mode="json")), 201
 
 

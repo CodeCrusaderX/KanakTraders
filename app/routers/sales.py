@@ -15,6 +15,8 @@ from app.routers._helpers import ApiError, get_db_session, validate_body
 from app.schemas import SaleCreate, SaleOut, SaleUpdate
 from app.services.pdf_service import generate_report_pdf, generate_sale_pdf
 
+from app.utils import next_sequential_no
+
 bp = Blueprint("sales", __name__, url_prefix="/api/sales")
 
 VALID_SALE_PDF_MODES = {"delivery_challan", "challan_rate", "d_challan", "rate_bill"}
@@ -125,9 +127,10 @@ def create_sale():
     if not party:
         raise ApiError(404, "Selected party not found")
 
+    bill_no = (payload.bill_no or "").strip() or next_sequential_no(db, Sale, "bill_no")
     total_qty, sub_total, net_total, line_models = _compute_totals(payload)
     sale = Sale(
-        bill_no=payload.bill_no.strip(),
+        bill_no=bill_no,
         bill_date=payload.bill_date,
         party_id=payload.party_id,
         party_name=payload.party_name.strip(),
@@ -152,7 +155,7 @@ def create_sale():
         db.refresh(sale)
     except IntegrityError as exc:
         db.rollback()
-        raise ApiError(409, f"Bill No '{payload.bill_no}' already exists") from exc
+        raise ApiError(409, f"Bill No '{bill_no}' already exists") from exc
     created = db.query(Sale).options(joinedload(Sale.items)).filter(Sale.id == sale.id).first()
     return jsonify(SaleOut.model_validate(created).model_dump(mode="json")), 201
 
