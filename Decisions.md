@@ -48,3 +48,17 @@
 - **1/4th A4 Print Layout & White-Labeling**:
   - All `fpdf2` PDFs use `format=(105, 148.5)` (A6 portrait = 1/4th of A4: `105mm × 148.5mm`) with compact margins (`5mm`), readable small fonts (`7pt–10pt`), and proportional column widths.
   - All "Kanak Traders" / "For Kanak Traders" text is removed from every generated PDF.
+
+
+## 7. Phase 3: Authentication, Ledgers & Grouped Navigation
+- **Session-Based Authentication**:
+  - Uses Flask's built-in signed cookie sessions (`app.secret_key`, configurable via `FLASK_SECRET_KEY`).
+  - Credentials are configurable via `APP_USERNAME` (default `admin`) and `APP_PASSWORD` (default `admin123`), compared using `hmac.compare_digest`.
+  - All `/api/*` routes (except `/api/health` and `/api/auth/login`) are protected by `@app.before_request`, returning `401` when unauthenticated.
+- **Party Ledger & Balance Calculation**:
+  - `Sale` and `Payment` increase Debit (receivable); `Purchase` and `Receipt` increase Credit (payable/settlement).
+  - Running Balance = `Effective Opening Balance + Debit - Credit`. When `from_date` is specified, prior transactions are rolled into the effective opening balance.
+  - **All Party Balance** includes every party with transactions or a non-zero opening balance.
+- **Item Stock Ledger**:
+  - `Purchase` is Inward (`+qty`) and `Sale` is Outward (`-qty`).
+  - Running Stock = `Effective Opening Stock + In Qty - Out Qty`.

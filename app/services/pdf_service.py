@@ -270,3 +270,169 @@ def generate_voucher_pdf(
 
     pdf.output(str(output_path))
     return output_path
+
+
+def generate_party_statement_pdf(data: dict) -> Path:
+    """Generate 1/4th A4 Party Statement PDF."""
+    REPORTS_DIR.mkdir(parents=True, exist_ok=True)
+    party = data["party"]
+    filename = f"Party_Statement_{_safe_filename(party['party_name'])}.pdf"
+    output_path = REPORTS_DIR / filename
+
+    pdf = _new_quarter_a4_pdf()
+    pdf.set_font("Helvetica", "B", 10)
+    pdf.cell(USABLE_W, 5.5, "PARTY STATEMENT", new_x="LMARGIN", new_y="NEXT", align="C")
+    pdf.set_font("Helvetica", "", 7.5)
+    pdf.cell(USABLE_W, 4.5, f"Party: {party['party_name'][:48]}", new_x="LMARGIN", new_y="NEXT")
+    date_range = f"From: {data['from_date'] or 'Start'}  To: {data['to_date'] or 'All'}"
+    pdf.cell(USABLE_W, 4.5, date_range, new_x="LMARGIN", new_y="NEXT")
+    pdf.set_font("Helvetica", "B", 7.5)
+    pdf.cell(USABLE_W, 4.5, f"Opening Balance: {data['opening_balance']}", new_x="LMARGIN", new_y="NEXT")
+    pdf.ln(1)
+
+    col_widths = [17.0, 14.0, 18.0, 15.0, 15.0, 16.0]
+    headers = ["Date", "Type", "Ref No", "Debit", "Credit", "Balance"]
+    pdf.set_font("Helvetica", "B", 6.5)
+    for w, h in zip(col_widths, headers):
+        align = "R" if h in ("Debit", "Credit", "Balance") else "L"
+        pdf.cell(w, 4.5, h, border=1, align=align)
+    pdf.ln()
+
+    pdf.set_font("Helvetica", "", 6.5)
+    for r in data["rows"]:
+        pdf.cell(col_widths[0], 4.2, r["date"], border=1, align="L")
+        pdf.cell(col_widths[1], 4.2, r["type"][:8], border=1, align="L")
+        pdf.cell(col_widths[2], 4.2, r["ref_no"][:12], border=1, align="L")
+        pdf.cell(col_widths[3], 4.2, r["debit"], border=1, align="R")
+        pdf.cell(col_widths[4], 4.2, r["credit"], border=1, align="R")
+        pdf.cell(col_widths[5], 4.2, r["running_balance"], border=1, align="R")
+        pdf.ln()
+
+    pdf.set_font("Helvetica", "B", 7)
+    pdf.cell(col_widths[0] + col_widths[1] + col_widths[2], 4.8, "Closing Balance", border=1, align="R")
+    pdf.cell(col_widths[3], 4.8, data["total_debit"], border=1, align="R")
+    pdf.cell(col_widths[4], 4.8, data["total_credit"], border=1, align="R")
+    pdf.cell(col_widths[5], 4.8, data["closing_balance"], border=1, align="R")
+    pdf.ln()
+
+    pdf.output(str(output_path))
+    return output_path
+
+
+def generate_all_party_balance_pdf(data: dict) -> Path:
+    """Generate 1/4th A4 All Party Balance PDF."""
+    REPORTS_DIR.mkdir(parents=True, exist_ok=True)
+    output_path = REPORTS_DIR / "All_Party_Balance.pdf"
+
+    pdf = _new_quarter_a4_pdf()
+    pdf.set_font("Helvetica", "B", 10)
+    pdf.cell(USABLE_W, 5.5, "ALL PARTY BALANCE", new_x="LMARGIN", new_y="NEXT", align="C")
+    pdf.ln(1)
+
+    col_widths = [8.0, 29.0, 14.0, 14.0, 14.0, 16.0]
+    headers = ["SNo", "Party", "Op.Bal", "Sale+Pay", "Pur+Rec", "Balance"]
+    pdf.set_font("Helvetica", "B", 6.5)
+    for w, h in zip(col_widths, headers):
+        align = "C" if h == "SNo" else ("R" if h not in ("Party",) else "L")
+        pdf.cell(w, 4.5, h, border=1, align=align)
+    pdf.ln()
+
+    pdf.set_font("Helvetica", "", 6.5)
+    for r in data["rows"]:
+        dr_tot = float(r["total_sale"]) + float(r["total_payment"])
+        cr_tot = float(r["total_purchase"]) + float(r["total_receipt"])
+        pdf.cell(col_widths[0], 4.2, str(r["s_no"]), border=1, align="C")
+        pdf.cell(col_widths[1], 4.2, r["party_name"][:18], border=1, align="L")
+        pdf.cell(col_widths[2], 4.2, r["opening_balance"], border=1, align="R")
+        pdf.cell(col_widths[3], 4.2, f"{dr_tot:.2f}", border=1, align="R")
+        pdf.cell(col_widths[4], 4.2, f"{cr_tot:.2f}", border=1, align="R")
+        pdf.cell(col_widths[5], 4.2, r["current_balance"], border=1, align="R")
+        pdf.ln()
+
+    pdf.set_font("Helvetica", "B", 7)
+    pdf.cell(sum(col_widths[:-1]), 4.8, "Total Balance", border=1, align="R")
+    pdf.cell(col_widths[-1], 4.8, data["total_balance"], border=1, align="R")
+    pdf.ln()
+
+    pdf.output(str(output_path))
+    return output_path
+
+
+def generate_item_statement_pdf(data: dict) -> Path:
+    """Generate 1/4th A4 Item Statement PDF."""
+    REPORTS_DIR.mkdir(parents=True, exist_ok=True)
+    item = data["item"]
+    filename = f"Item_Statement_{_safe_filename(item['item_name'])}.pdf"
+    output_path = REPORTS_DIR / filename
+
+    pdf = _new_quarter_a4_pdf()
+    pdf.set_font("Helvetica", "B", 10)
+    pdf.cell(USABLE_W, 5.5, "ITEM STATEMENT", new_x="LMARGIN", new_y="NEXT", align="C")
+    pdf.set_font("Helvetica", "", 7.5)
+    pdf.cell(USABLE_W, 4.5, f"Item: {item['item_name'][:48]}", new_x="LMARGIN", new_y="NEXT")
+    date_range = f"From: {data['from_date'] or 'Start'}  To: {data['to_date'] or 'All'}"
+    pdf.cell(USABLE_W, 4.5, date_range, new_x="LMARGIN", new_y="NEXT")
+    pdf.set_font("Helvetica", "B", 7.5)
+    pdf.cell(USABLE_W, 4.5, f"Opening Stock: {data['opening_stock']}", new_x="LMARGIN", new_y="NEXT")
+    pdf.ln(1)
+
+    col_widths = [16.0, 13.0, 15.0, 21.0, 10.0, 10.0, 10.0]
+    headers = ["Date", "Type", "Bill No", "Party", "In", "Out", "Stock"]
+    pdf.set_font("Helvetica", "B", 6)
+    for w, h in zip(col_widths, headers):
+        align = "R" if h in ("In", "Out", "Stock") else "L"
+        pdf.cell(w, 4.5, h, border=1, align=align)
+    pdf.ln()
+
+    pdf.set_font("Helvetica", "", 6)
+    for r in data["rows"]:
+        pdf.cell(col_widths[0], 4.2, r["date"], border=1, align="L")
+        pdf.cell(col_widths[1], 4.2, r["type"][:8], border=1, align="L")
+        pdf.cell(col_widths[2], 4.2, r["bill_no"][:10], border=1, align="L")
+        pdf.cell(col_widths[3], 4.2, r["party_name"][:13], border=1, align="L")
+        pdf.cell(col_widths[4], 4.2, r["in_qty"], border=1, align="R")
+        pdf.cell(col_widths[5], 4.2, r["out_qty"], border=1, align="R")
+        pdf.cell(col_widths[6], 4.2, r["running_stock"], border=1, align="R")
+        pdf.ln()
+
+    pdf.set_font("Helvetica", "B", 6.5)
+    pdf.cell(sum(col_widths[:4]), 4.8, "Closing Stock", border=1, align="R")
+    pdf.cell(col_widths[4], 4.8, data["total_in"], border=1, align="R")
+    pdf.cell(col_widths[5], 4.8, data["total_out"], border=1, align="R")
+    pdf.cell(col_widths[6], 4.8, data["closing_stock"], border=1, align="R")
+    pdf.ln()
+
+    pdf.output(str(output_path))
+    return output_path
+
+
+def generate_all_item_stock_pdf(data: dict) -> Path:
+    """Generate 1/4th A4 All Item Stock PDF."""
+    REPORTS_DIR.mkdir(parents=True, exist_ok=True)
+    output_path = REPORTS_DIR / "All_Item_Stock.pdf"
+
+    pdf = _new_quarter_a4_pdf()
+    pdf.set_font("Helvetica", "B", 10)
+    pdf.cell(USABLE_W, 5.5, "ALL ITEM STOCK", new_x="LMARGIN", new_y="NEXT", align="C")
+    pdf.ln(1)
+
+    col_widths = [9.0, 34.0, 13.0, 13.0, 13.0, 13.0]
+    headers = ["SNo", "Item Name", "Op.Stk", "Pur.", "Sold", "Stock"]
+    pdf.set_font("Helvetica", "B", 6.5)
+    for w, h in zip(col_widths, headers):
+        align = "C" if h == "SNo" else ("R" if h not in ("Item Name",) else "L")
+        pdf.cell(w, 4.5, h, border=1, align=align)
+    pdf.ln()
+
+    pdf.set_font("Helvetica", "", 6.5)
+    for r in data["rows"]:
+        pdf.cell(col_widths[0], 4.2, str(r["s_no"]), border=1, align="C")
+        pdf.cell(col_widths[1], 4.2, r["item_name"][:22], border=1, align="L")
+        pdf.cell(col_widths[2], 4.2, r["opening_stock"], border=1, align="R")
+        pdf.cell(col_widths[3], 4.2, r["total_purchased"], border=1, align="R")
+        pdf.cell(col_widths[4], 4.2, r["total_sold"], border=1, align="R")
+        pdf.cell(col_widths[5], 4.2, r["current_stock"], border=1, align="R")
+        pdf.ln()
+
+    pdf.output(str(output_path))
+    return output_path

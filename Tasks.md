@@ -79,3 +79,29 @@ Legend: `[ ]` Pending | `[/]` In Progress | `[x]` Completed
 - [x] Replace FastAPI/Uvicorn with Flask (`requirements.txt`, `app/main.py`) for native PythonAnywhere WSGI compatibility without `a2wsgi`
 - [x] Convert all API routers (`items`, `parties`, `sales`, `purchases`, `receipts`, `payments`) to Flask Blueprints with shared Pydantic validation (`422` errors) and `flask.g` SQLAlchemy session lifecycle
 - [x] Update `tests/test_e2e.py` to Flask `app.test_client()` and verify all 6 E2E tests pass
+
+## Phase 3: Authentication, Ledgers & Grouped Navigation
+### 1. Documentation
+- [x] Update `Tasks.md` with Phase 3 tasks in real time
+- [x] Update `Decisions.md` with authentication/session and ledger/stock calculation decisions
+
+### 2. Login Page & Session Authentication
+- [x] Implement Flask session-based authentication (`app.secret_key`, `/api/auth/login`, `/api/auth/logout`, `/api/auth/me`) and protect all `/api/*` routes (except `/api/health` and `/api/auth/login`)
+- [x] Create concise Login form (Username, Password, Login button) gating access to the app + Logout option in top bar
+
+### 3. Party Statement & All Party Balance
+- [x] Backend endpoints for Party Statement (`/api/reports/party-statement` & `/api/reports/party-statement/pdf`) and All Party Balance (`/api/reports/party-balances` & `/api/reports/party-balances/pdf`)
+- [x] Frontend views for Party Statement (searchable Party dropdown, From/To Date, View, Print PDF) and All Party Balance (table + Print PDF)
+- [x] 1/4th A4 PDF generation for Party Statement and All Party Balance (no "Kanak Traders" branding)
+
+### 4. Item Statement & All Item Stock
+- [x] Backend endpoints for Item Statement (`/api/reports/item-statement` & `/api/reports/item-statement/pdf`) and All Item Stock (`/api/reports/item-stock` & `/api/reports/item-stock/pdf`)
+- [x] Frontend views for Item Statement (searchable Item dropdown, From/To Date, View, Print PDF) and All Item Stock (table + Print PDF)
+- [x] 1/4th A4 PDF generation for Item Statement and All Item Stock (no "Kanak Traders" branding)
+
+### 5. Grouped Dropdown Navigation
+- [x] Reorganize top navigation bar into 4 dropdown menus: `Master ▾`, `Entry ▾`, `Report ▾`, `Account ▾`
+
+### 6. Verification
+- [x] Expand `tests/test_e2e.py` to test login/logout, Party Statement, All Party Balance, Item Statement, All Item Stock, and their 1/4th A4 PDFs
+- [x] Run `.venv/bin/python -m pytest -v tests/test_e2e.py` and verify all tests pass

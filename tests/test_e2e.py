@@ -32,6 +32,23 @@ def test_health_and_ui(client):
     assert r.status_code == 200
     assert r.get_json()["status"] == "ok"
 
+    # Unauthenticated API access should be rejected
+    unauth = client.get("/api/items")
+    assert unauth.status_code == 401
+
+    # Wrong password rejected
+    bad_login = client.post("/api/auth/login", json={"username": "admin", "password": "wrong"})
+    assert bad_login.status_code == 401
+
+    # Valid login succeeds
+    good_login = client.post("/api/auth/login", json={"username": "admin", "password": "admin123"})
+    assert good_login.status_code == 200
+    assert good_login.get_json()["authenticated"] is True
+
+    me = client.get("/api/auth/me")
+    assert me.status_code == 200
+    assert me.get_json()["username"] == "admin"
+
     ui = client.get("/")
     assert ui.status_code == 200
     assert "Kanak Traders" in ui.get_data(as_text=True)
@@ -254,3 +271,65 @@ def test_phase2_purchase_reports_receipt_payment_and_quarter_a4_pdfs(client):
     )
     assert pay.status_code == 201
     assert client.get(f"/api/payments/{pay.get_json()['id']}/pdf").status_code == 200
+
+
+def test_phase3_statements_balances_stock_and_logout(client):
+    parties = client.get("/api/parties").get_json()
+    assert len(parties) >= 1
+    party_id = parties[0]["id"]
+
+    items = client.get("/api/items").get_json()
+    assert len(items) >= 1
+    item_id = items[0]["id"]
+
+    # Party Statement + PDF
+    ps = client.get(f"/api/reports/party-statement?party_id={party_id}")
+    assert ps.status_code == 200
+    ps_data = ps.get_json()
+    assert "opening_balance" in ps_data
+    assert "closing_balance" in ps_data
+    assert "rows" in ps_data
+
+    ps_pdf = client.get(f"/api/reports/party-statement/pdf?party_id={party_id}")
+    assert ps_pdf.status_code == 200
+    ps_file = REPORTS_DIR / ps_pdf.get_json()["filename"]
+    assert ps_file.exists()
+    assert b"Kanak Traders" not in ps_file.read_bytes()
+
+    # All Party Balance + PDF
+    apb = client.get("/api/reports/party-balances")
+    assert apb.status_code == 200
+    assert "rows" in apb.get_json()
+
+    apb_pdf = client.get("/api/reports/party-balances/pdf")
+    assert apb_pdf.status_code == 200
+    apb_file = REPORTS_DIR / apb_pdf.get_json()["filename"]
+    assert apb_file.exists()
+
+    # Item Statement + PDF
+    ist = client.get(f"/api/reports/item-statement?item_id={item_id}")
+    assert ist.status_code == 200
+    ist_data = ist.get_json()
+    assert "opening_stock" in ist_data
+    assert "closing_stock" in ist_data
+    assert "rows" in ist_data
+
+    ist_pdf = client.get(f"/api/reports/item-statement/pdf?item_id={item_id}")
+    assert ist_pdf.status_code == 200
+    ist_file = REPORTS_DIR / ist_pdf.get_json()["filename"]
+    assert ist_file.exists()
+
+    # All Item Stock + PDF
+    ais = client.get("/api/reports/item-stock")
+    assert ais.status_code == 200
+    assert len(ais.get_json()["rows"]) >= 1
+
+    ais_pdf = client.get("/api/reports/item-stock/pdf")
+    assert ais_pdf.status_code == 200
+    ais_file = REPORTS_DIR / ais_pdf.get_json()["filename"]
+    assert ais_file.exists()
+
+    # Logout & verify protected route is blocked again
+    lo = client.post("/api/auth/logout")
+    assert lo.status_code == 200
+    assert client.get("/api/items").status_code == 401

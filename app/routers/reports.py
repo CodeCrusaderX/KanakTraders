@@ -1,0 +1,347 @@
+"""Ledger and Stock Report routes for Kanak Traders."""
+
+from __future__ import annotations
+
+from datetime import date
+from decimal import Decimal
+from typing import Any, Optional
+
+from flask import Blueprint, jsonify, request
+from sqlalchemy import func
+
+from app.models import Item, Party, Payment, Purchase, PurchaseItem, Receipt, Sale, SaleItem
+from app.routers._helpers import ApiError, get_db_session as get_db
+from app.services.pdf_service import (
+    generate_all_item_stock_pdf,
+    generate_all_party_balance_pdf,
+    generate_item_statement_pdf,
+    generate_party_statement_pdf,
+)
+
+bp = Blueprint("reports", __name__, url_prefix="/api/reports")
+
+
+def _parse_date(val: Optional[str]) -> Optional[date]:
+    if not val or not val.strip():
+        return None
+    try:
+        return date.fromisoformat(val.strip())
+    except ValueError as exc:
+        raise ApiError(422, f"Invalid date format: {val}. Expected YYYY-MM-DD.") from exc
+
+
+def _fmt2(val: Decimal | float | int) -> str:
+    return f"{Decimal(val):.2f}"
+
+
+def _build_party_statement_data(
+    party_id: int,
+    from_date: Optional[date],
+    to_date: Optional[date],
+) -> dict[str, Any]:
+    db = get_db()
+    party = db.get(Party, party_id)
+    if not party:
+        raise ApiError(404, "Party not found")
+
+    opening = Decimal(party.opening_balance or 0)
+    txns: list[tuple[date, int, int, str, str, Decimal, Decimal]] = []
+
+    for s in db.query(Sale).filter(Sale.party_id == party_id).all():
+        txns.append((s.bill_date, 1, s.id, "Sale", s.bill_no, Decimal(s.net_total or 0), Decimal("0.00")))
+
+    for p in db.query(Purchase).filter(Purchase.party_id == party_id).all():
+        txns.append((p.bill_date, 2, p.id, "Purchase", p.bill_no, Decimal("0.00"), Decimal(p.net_total or 0)))
+
+    for r in db.query(Receipt).filter(Receipt.party_id == party_id).all():
+        txns.append((r.receipt_date, 3, r.id, "Receipt", r.receipt_no, Decimal("0.00"), Decimal(r.amount or 0)))
+
+    for pay in db.query(Payment).filter(Payment.party_id == party_id).all():
+        txns.append((pay.payment_date, 4, pay.id, "Payment", pay.payment_no, Decimal(pay.amount or 0), Decimal("0.00")))
+
+    txns.sort(key=lambda t: (t[0], t[1], t[2]))
+
+    effective_opening = opening
+    filtered_rows: list[dict[str, str]] = []
+    total_debit = Decimal("0.00")
+    total_credit = Decimal("0.00")
+
+    for txn_date, _order, _tid, txn_type, ref_no, debit, credit in txns:
+        if from_date and txn_date < from_date:
+            effective_opening += debit - credit
+            continue
+        if to_date and txn_date > to_date:
+            continue
+        filtered_rows.append(
+            {
+                "date": txn_date.isoformat(),
+                "type": txn_type,
+                "ref_no": ref_no,
+                "debit": _fmt2(debit),
+                "credit": _fmt2(credit),
+                "running_balance": "0.00",
+            }
+        )
+        total_debit += debit
+        total_credit += credit
+
+    running = effective_opening
+    for row in filtered_rows:
+        running += Decimal(row["debit"]) - Decimal(row["credit"])
+        row["running_balance"] = _fmt2(running)
+
+    return {
+        "party": {
+            "id": party.id,
+            "party_name": party.party_name,
+            "city": party.city or "",
+            "mobile": party.mobile or "",
+        },
+        "from_date": from_date.isoformat() if from_date else "",
+        "to_date": to_date.isoformat() if to_date else "",
+        "opening_balance": _fmt2(effective_opening),
+        "closing_balance": _fmt2(running),
+        "total_debit": _fmt2(total_debit),
+        "total_credit": _fmt2(total_credit),
+        "rows": filtered_rows,
+    }
+
+
+def _build_all_party_balances_data() -> dict[str, Any]:
+    db = get_db()
+    parties = db.query(Party).order_by(func.lower(Party.party_name).asc()).all()
+
+    sale_totals = dict(db.query(Sale.party_id, func.coalesce(func.sum(Sale.net_total), 0)).group_by(Sale.party_id).all())
+    receipt_totals = dict(db.query(Receipt.party_id, func.coalesce(func.sum(Receipt.amount), 0)).group_by(Receipt.party_id).all())
+    purchase_totals = dict(db.query(Purchase.party_id, func.coalesce(func.sum(Purchase.net_total), 0)).group_by(Purchase.party_id).all())
+    payment_totals = dict(db.query(Payment.party_id, func.coalesce(func.sum(Payment.amount), 0)).group_by(Payment.party_id).all())
+
+    rows: list[dict[str, Any]] = []
+    grand_total = Decimal("0.00")
+    s_no = 1
+    for p in parties:
+        op = Decimal(p.opening_balance or 0)
+        tot_sale = Decimal(sale_totals.get(p.id, 0) or 0)
+        tot_rec = Decimal(receipt_totals.get(p.id, 0) or 0)
+        tot_pur = Decimal(purchase_totals.get(p.id, 0) or 0)
+        tot_pay = Decimal(payment_totals.get(p.id, 0) or 0)
+
+        has_txns = any(x != 0 for x in (op, tot_sale, tot_rec, tot_pur, tot_pay))
+        if not has_txns:
+            continue
+
+        cur_bal = op + tot_sale - tot_rec - tot_pur + tot_pay
+        grand_total += cur_bal
+        rows.append(
+            {
+                "s_no": s_no,
+                "party_id": p.id,
+                "party_name": p.party_name,
+                "city": p.city or "",
+                "mobile": p.mobile or "",
+                "opening_balance": _fmt2(op),
+                "total_sale": _fmt2(tot_sale),
+                "total_receipt": _fmt2(tot_rec),
+                "total_purchase": _fmt2(tot_pur),
+                "total_payment": _fmt2(tot_pay),
+                "current_balance": _fmt2(cur_bal),
+            }
+        )
+        s_no += 1
+
+    return {"rows": rows, "total_balance": _fmt2(grand_total)}
+
+
+def _build_item_statement_data(
+    item_id: int,
+    from_date: Optional[date],
+    to_date: Optional[date],
+) -> dict[str, Any]:
+    db = get_db()
+    item = db.get(Item, item_id)
+    if not item:
+        raise ApiError(404, "Item not found")
+
+    opening = Decimal(item.opening_stock or 0)
+    txns: list[tuple[date, int, int, str, str, str, Decimal, Decimal]] = []
+
+    pur_rows = (
+        db.query(PurchaseItem, Purchase)
+        .join(Purchase, PurchaseItem.purchase_id == Purchase.id)
+        .filter(PurchaseItem.item_id == item_id)
+        .all()
+    )
+    for pi, pur in pur_rows:
+        txns.append((pur.bill_date, 1, pur.id, "Purchase", pur.bill_no, pur.party_name, Decimal(pi.qty or 0), Decimal("0.00")))
+
+    sale_rows = (
+        db.query(SaleItem, Sale)
+        .join(Sale, SaleItem.sale_id == Sale.id)
+        .filter(SaleItem.item_id == item_id)
+        .all()
+    )
+    for si, sale in sale_rows:
+        txns.append((sale.bill_date, 2, sale.id, "Sale", sale.bill_no, sale.party_name, Decimal("0.00"), Decimal(si.qty or 0)))
+
+    txns.sort(key=lambda t: (t[0], t[1], t[2]))
+
+    effective_opening = opening
+    filtered_rows: list[dict[str, str]] = []
+    total_in = Decimal("0.00")
+    total_out = Decimal("0.00")
+
+    for txn_date, _order, _tid, txn_type, bill_no, party_name, in_qty, out_qty in txns:
+        if from_date and txn_date < from_date:
+            effective_opening += in_qty - out_qty
+            continue
+        if to_date and txn_date > to_date:
+            continue
+        filtered_rows.append(
+            {
+                "date": txn_date.isoformat(),
+                "type": txn_type,
+                "bill_no": bill_no,
+                "party_name": party_name,
+                "in_qty": _fmt2(in_qty),
+                "out_qty": _fmt2(out_qty),
+                "running_stock": "0.00",
+            }
+        )
+        total_in += in_qty
+        total_out += out_qty
+
+    running = effective_opening
+    for row in filtered_rows:
+        running += Decimal(row["in_qty"]) - Decimal(row["out_qty"])
+        row["running_stock"] = _fmt2(running)
+
+    return {
+        "item": {
+            "id": item.id,
+            "item_name": item.item_name,
+            "unit": item.unit or "",
+        },
+        "from_date": from_date.isoformat() if from_date else "",
+        "to_date": to_date.isoformat() if to_date else "",
+        "opening_stock": _fmt2(effective_opening),
+        "closing_stock": _fmt2(running),
+        "total_in": _fmt2(total_in),
+        "total_out": _fmt2(total_out),
+        "rows": filtered_rows,
+    }
+
+
+def _build_all_item_stock_data() -> dict[str, Any]:
+    db = get_db()
+    items = db.query(Item).order_by(func.lower(Item.item_name).asc()).all()
+
+    pur_totals = dict(db.query(PurchaseItem.item_id, func.coalesce(func.sum(PurchaseItem.qty), 0)).group_by(PurchaseItem.item_id).all())
+    sale_totals = dict(db.query(SaleItem.item_id, func.coalesce(func.sum(SaleItem.qty), 0)).group_by(SaleItem.item_id).all())
+
+    rows: list[dict[str, Any]] = []
+    for idx, it in enumerate(items, start=1):
+        op = Decimal(it.opening_stock or 0)
+        tot_pur = Decimal(pur_totals.get(it.id, 0) or 0)
+        tot_sold = Decimal(sale_totals.get(it.id, 0) or 0)
+        cur_stock = op + tot_pur - tot_sold
+        rows.append(
+            {
+                "s_no": idx,
+                "item_id": it.id,
+                "item_name": it.item_name,
+                "opening_stock": _fmt2(op),
+                "total_purchased": _fmt2(tot_pur),
+                "total_sold": _fmt2(tot_sold),
+                "current_stock": _fmt2(cur_stock),
+            }
+        )
+
+    return {"rows": rows}
+
+
+@bp.get("/party-statement")
+def get_party_statement():
+    party_id_raw = request.args.get("party_id")
+    if not party_id_raw:
+        raise ApiError(422, "party_id is required")
+    try:
+        party_id = int(party_id_raw)
+    except ValueError as exc:
+        raise ApiError(422, "party_id must be an integer") from exc
+
+    from_date = _parse_date(request.args.get("from_date"))
+    to_date = _parse_date(request.args.get("to_date"))
+    return jsonify(_build_party_statement_data(party_id, from_date, to_date))
+
+
+@bp.get("/party-statement/pdf")
+def get_party_statement_pdf():
+    party_id_raw = request.args.get("party_id")
+    if not party_id_raw:
+        raise ApiError(422, "party_id is required")
+    try:
+        party_id = int(party_id_raw)
+    except ValueError as exc:
+        raise ApiError(422, "party_id must be an integer") from exc
+
+    from_date = _parse_date(request.args.get("from_date"))
+    to_date = _parse_date(request.args.get("to_date"))
+    data = _build_party_statement_data(party_id, from_date, to_date)
+    pdf_path = generate_party_statement_pdf(data)
+    return jsonify({"filename": pdf_path.name, "url": f"/api/reports/{pdf_path.name}"})
+
+
+@bp.get("/party-balances")
+def get_party_balances():
+    return jsonify(_build_all_party_balances_data())
+
+
+@bp.get("/party-balances/pdf")
+def get_party_balances_pdf():
+    data = _build_all_party_balances_data()
+    pdf_path = generate_all_party_balance_pdf(data)
+    return jsonify({"filename": pdf_path.name, "url": f"/api/reports/{pdf_path.name}"})
+
+
+@bp.get("/item-statement")
+def get_item_statement():
+    item_id_raw = request.args.get("item_id")
+    if not item_id_raw:
+        raise ApiError(422, "item_id is required")
+    try:
+        item_id = int(item_id_raw)
+    except ValueError as exc:
+        raise ApiError(422, "item_id must be an integer") from exc
+
+    from_date = _parse_date(request.args.get("from_date"))
+    to_date = _parse_date(request.args.get("to_date"))
+    return jsonify(_build_item_statement_data(item_id, from_date, to_date))
+
+
+@bp.get("/item-statement/pdf")
+def get_item_statement_pdf():
+    item_id_raw = request.args.get("item_id")
+    if not item_id_raw:
+        raise ApiError(422, "item_id is required")
+    try:
+        item_id = int(item_id_raw)
+    except ValueError as exc:
+        raise ApiError(422, "item_id must be an integer") from exc
+
+    from_date = _parse_date(request.args.get("from_date"))
+    to_date = _parse_date(request.args.get("to_date"))
+    data = _build_item_statement_data(item_id, from_date, to_date)
+    pdf_path = generate_item_statement_pdf(data)
+    return jsonify({"filename": pdf_path.name, "url": f"/api/reports/{pdf_path.name}"})
+
+
+@bp.get("/item-stock")
+def get_item_stock():
+    return jsonify(_build_all_item_stock_data())
+
+
+@bp.get("/item-stock/pdf")
+def get_item_stock_pdf():
+    data = _build_all_item_stock_data()
+    pdf_path = generate_all_item_stock_pdf(data)
+    return jsonify({"filename": pdf_path.name, "url": f"/api/reports/{pdf_path.name}"})

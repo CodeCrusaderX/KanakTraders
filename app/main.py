@@ -6,10 +6,10 @@ import os
 import sys
 from pathlib import Path
 
-from flask import Flask, g, jsonify, send_file, send_from_directory
+from flask import Flask, g, jsonify, request, send_file, send_from_directory, session
 
 from app.db import init_tables
-from app.routers import items, parties, payments, purchases, receipts, sales
+from app.routers import auth, items, parties, payments, purchases, receipts, reports, sales
 from app.routers._helpers import ApiError
 
 if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
@@ -24,15 +24,25 @@ app = Flask(
     static_folder=str(STATIC_DIR),
     static_url_path="/static",
 )
+app.secret_key = os.environ.get("FLASK_SECRET_KEY", "kanak-traders-dev-secret-key-change-in-prod")
 
 init_tables()
 
+app.register_blueprint(auth.bp)
 app.register_blueprint(items.bp)
 app.register_blueprint(parties.bp)
 app.register_blueprint(sales.bp)
 app.register_blueprint(purchases.bp)
 app.register_blueprint(receipts.bp)
 app.register_blueprint(payments.bp)
+app.register_blueprint(reports.bp)
+
+
+@app.before_request
+def require_auth():
+    if request.path.startswith("/api/") and request.path not in ("/api/health", "/api/auth/login"):
+        if not session.get("user"):
+            return jsonify({"detail": "Authentication required"}), 401
 
 
 @app.teardown_appcontext

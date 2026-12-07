@@ -997,3 +997,306 @@ document.addEventListener("focusin", (e) => {
     setTimeout(() => el.select(), 0);
   }
 });
+
+
+// ============================================================================
+// Phase 3: Authentication, Grouped Dropdowns & Ledger/Stock Reports
+// ============================================================================
+
+function showLoginScreen() {
+  const loginScreen = $("login-screen");
+  const appShell = $("app-shell");
+  if (loginScreen) loginScreen.classList.remove("hidden");
+  if (appShell) appShell.classList.add("hidden");
+}
+
+function showAppShell(username) {
+  const loginScreen = $("login-screen");
+  const appShell = $("app-shell");
+  const userLabel = $("nav-current-user");
+  if (loginScreen) loginScreen.classList.add("hidden");
+  if (appShell) appShell.classList.remove("hidden");
+  if (userLabel && username) userLabel.textContent = `User: ${username}`;
+}
+
+async function checkAuthOnLoad() {
+  try {
+    const res = await fetch("/api/auth/me");
+    if (res.ok) {
+      const data = await res.json();
+      showAppShell(data.username);
+      loadItems();
+      loadParties();
+    } else {
+      showLoginScreen();
+    }
+  } catch (_) {
+    showLoginScreen();
+  }
+}
+
+const loginForm = $("login-form");
+if (loginForm) {
+  loginForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const errEl = $("login-error");
+    if (errEl) {
+      errEl.textContent = "";
+      errEl.classList.add("hidden");
+    }
+    const username = $("login-username").value.trim();
+    const password = $("login-password").value;
+    try {
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username, password }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        if (errEl) {
+          errEl.textContent = data.detail || "Login failed";
+          errEl.classList.remove("hidden");
+        }
+        return;
+      }
+      $("login-password").value = "";
+      showAppShell(data.username);
+      loadItems();
+      loadParties();
+    } catch (err) {
+      if (errEl) {
+        errEl.textContent = "Network error";
+        errEl.classList.remove("hidden");
+      }
+    }
+  });
+}
+
+const logoutBtn = $("logout-btn");
+if (logoutBtn) {
+  logoutBtn.addEventListener("click", async () => {
+    await fetch("/api/auth/logout", { method: "POST" });
+    showLoginScreen();
+  });
+}
+
+// Populate datalists for Party Statement & Item Statement
+async function populateStatementDatalists() {
+  try {
+    const parties = await api("/api/parties");
+    const psList = $("ps-party-list");
+    if (psList) {
+      psList.innerHTML = parties.map((p) => `<option value="${p.party_name}" data-id="${p.id}"></option>`).join("");
+    }
+    window._psParties = parties;
+  } catch (_) {}
+  try {
+    const items = await api("/api/items");
+    const isList = $("is-item-list");
+    if (isList) {
+      isList.innerHTML = items.map((i) => `<option value="${i.item_name}" data-id="${i.id}"></option>`).join("");
+    }
+    window._isItems = items;
+  } catch (_) {}
+}
+
+function resolvePartyIdFromInput(inputVal) {
+  const list = window._psParties || [];
+  const match = list.find((p) => p.party_name.toLowerCase() === inputVal.trim().toLowerCase());
+  return match ? match.id : null;
+}
+
+function resolveItemIdFromInput(inputVal) {
+  const list = window._isItems || [];
+  const match = list.find((i) => i.item_name.toLowerCase() === inputVal.trim().toLowerCase());
+  return match ? match.id : null;
+}
+
+// Party Statement
+async function loadPartyStatement() {
+  const partyName = ($("ps-party-input")?.value || "").trim();
+  if (!partyName) return showToast("Select a party first");
+  if (!window._psParties) await populateStatementDatalists();
+  const partyId = resolvePartyIdFromInput(partyName);
+  if (!partyId) return showToast("Party not found");
+
+  const params = new URLSearchParams({ party_id: partyId });
+  if ($("ps-from")?.value) params.set("from_date", $("ps-from").value);
+  if ($("ps-to")?.value) params.set("to_date", $("ps-to").value);
+
+  try {
+    const data = await api(`/api/reports/party-statement?${params.toString()}`);
+    $("ps-summary").textContent = `Party: ${data.party.party_name} | Opening Balance: ${data.opening_balance} | Closing Balance: ${data.closing_balance}`;
+    const tbody = $("ps-tbody");
+    tbody.innerHTML = data.rows
+      .map(
+        (r) => `<tr>
+          <td>${r.date}</td>
+          <td>${r.type}</td>
+          <td>${r.ref_no}</td>
+          <td class="num">${r.debit}</td>
+          <td class="num">${r.credit}</td>
+          <td class="num">${r.running_balance}</td>
+        </tr>`
+      )
+      .join("");
+  } catch (e) {
+    showToast(e.message);
+  }
+}
+
+$("ps-view-btn")?.addEventListener("click", loadPartyStatement);
+$("ps-pdf-btn")?.addEventListener("click", async () => {
+  const partyName = ($("ps-party-input")?.value || "").trim();
+  if (!partyName) return showToast("Select a party first");
+  if (!window._psParties) await populateStatementDatalists();
+  const partyId = resolvePartyIdFromInput(partyName);
+  if (!partyId) return showToast("Party not found");
+  const params = new URLSearchParams({ party_id: partyId });
+  if ($("ps-from")?.value) params.set("from_date", $("ps-from").value);
+  if ($("ps-to")?.value) params.set("to_date", $("ps-to").value);
+  try {
+    const res = await api(`/api/reports/party-statement/pdf?${params.toString()}`);
+    window.open(res.url, "_blank");
+  } catch (e) {
+    showToast(e.message);
+  }
+});
+
+// All Party Balance
+async function loadAllPartyBalance() {
+  try {
+    const data = await api("/api/reports/party-balances");
+    const tbody = $("apb-tbody");
+    tbody.innerHTML = data.rows
+      .map(
+        (r) => `<tr>
+          <td>${r.s_no}</td>
+          <td>${r.party_name}</td>
+          <td>${r.city}</td>
+          <td>${r.mobile}</td>
+          <td class="num">${r.opening_balance}</td>
+          <td class="num">${r.total_sale}</td>
+          <td class="num">${r.total_receipt}</td>
+          <td class="num">${r.total_purchase}</td>
+          <td class="num">${r.total_payment}</td>
+          <td class="num">${r.current_balance}</td>
+        </tr>`
+      )
+      .join("");
+  } catch (e) {
+    showToast(e.message);
+  }
+}
+
+$("apb-view-btn")?.addEventListener("click", loadAllPartyBalance);
+$("apb-pdf-btn")?.addEventListener("click", async () => {
+  try {
+    const res = await api("/api/reports/party-balances/pdf");
+    window.open(res.url, "_blank");
+  } catch (e) {
+    showToast(e.message);
+  }
+});
+
+// Item Statement
+async function loadItemStatement() {
+  const itemName = ($("is-item-input")?.value || "").trim();
+  if (!itemName) return showToast("Select an item first");
+  if (!window._isItems) await populateStatementDatalists();
+  const itemId = resolveItemIdFromInput(itemName);
+  if (!itemId) return showToast("Item not found");
+
+  const params = new URLSearchParams({ item_id: itemId });
+  if ($("is-from")?.value) params.set("from_date", $("is-from").value);
+  if ($("is-to")?.value) params.set("to_date", $("is-to").value);
+
+  try {
+    const data = await api(`/api/reports/item-statement?${params.toString()}`);
+    $("is-summary").textContent = `Item: ${data.item.item_name} | Opening Stock: ${data.opening_stock} | Closing Stock: ${data.closing_stock}`;
+    const tbody = $("is-tbody");
+    tbody.innerHTML = data.rows
+      .map(
+        (r) => `<tr>
+          <td>${r.date}</td>
+          <td>${r.type}</td>
+          <td>${r.bill_no}</td>
+          <td>${r.party_name}</td>
+          <td class="num">${r.in_qty}</td>
+          <td class="num">${r.out_qty}</td>
+          <td class="num">${r.running_stock}</td>
+        </tr>`
+      )
+      .join("");
+  } catch (e) {
+    showToast(e.message);
+  }
+}
+
+$("is-view-btn")?.addEventListener("click", loadItemStatement);
+$("is-pdf-btn")?.addEventListener("click", async () => {
+  const itemName = ($("is-item-input")?.value || "").trim();
+  if (!itemName) return showToast("Select an item first");
+  if (!window._isItems) await populateStatementDatalists();
+  const itemId = resolveItemIdFromInput(itemName);
+  if (!itemId) return showToast("Item not found");
+  const params = new URLSearchParams({ item_id: itemId });
+  if ($("is-from")?.value) params.set("from_date", $("is-from").value);
+  if ($("is-to")?.value) params.set("to_date", $("is-to").value);
+  try {
+    const res = await api(`/api/reports/item-statement/pdf?${params.toString()}`);
+    window.open(res.url, "_blank");
+  } catch (e) {
+    showToast(e.message);
+  }
+});
+
+// All Item Stock
+async function loadAllItemStock() {
+  try {
+    const data = await api("/api/reports/item-stock");
+    const tbody = $("ais-tbody");
+    tbody.innerHTML = data.rows
+      .map(
+        (r) => `<tr>
+          <td>${r.s_no}</td>
+          <td>${r.item_name}</td>
+          <td class="num">${r.opening_stock}</td>
+          <td class="num">${r.total_purchased}</td>
+          <td class="num">${r.total_sold}</td>
+          <td class="num">${r.current_stock}</td>
+        </tr>`
+      )
+      .join("");
+  } catch (e) {
+    showToast(e.message);
+  }
+}
+
+$("ais-view-btn")?.addEventListener("click", loadAllItemStock);
+$("ais-pdf-btn")?.addEventListener("click", async () => {
+  try {
+    const res = await api("/api/reports/item-stock/pdf");
+    window.open(res.url, "_blank");
+  } catch (e) {
+    showToast(e.message);
+  }
+});
+
+// Auto-load datalists/tables when switching to Phase 3 report views
+document.querySelectorAll(".nav-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const view = btn.dataset.view;
+    if (view === "party-statement" || view === "item-statement") {
+      populateStatementDatalists();
+    } else if (view === "all-party-balance") {
+      loadAllPartyBalance();
+    } else if (view === "all-item-stock") {
+      loadAllItemStock();
+    }
+  });
+});
+
+// Run auth check on startup
+checkAuthOnLoad();

@@ -9,17 +9,61 @@
 </head>
 
 <body>
+  <!-- LOGIN SCREEN -->
+  <div id="login-screen" class="login-screen">
+    <form id="login-form" class="login-card">
+      <div class="login-title">Sign In</div>
+      <div class="login-field">
+        <label for="login-username">Username</label>
+        <input type="text" id="login-username" autocomplete="username" required />
+      </div>
+      <div class="login-field">
+        <label for="login-password">Password</label>
+        <input type="password" id="login-password" autocomplete="current-password" required />
+      </div>
+      <div id="login-error" class="login-error hidden"></div>
+      <button type="submit" id="login-submit-btn" class="btn btn-primary login-btn">Login</button>
+    </form>
+  </div>
+
+  <div id="app-shell" class="hidden">
   <header class="topbar">
     <div class="brand">Kanak Traders</div>
     <nav class="nav-tabs">
-      <button class="nav-btn active" data-view="item">Item</button>
-      <button class="nav-btn" data-view="party">Party</button>
-      <button class="nav-btn" data-view="sale">Sale</button>
-      <button class="nav-btn" data-view="sale-report">Sale Report</button>
-      <button class="nav-btn" data-view="purchase">Purchase</button>
-      <button class="nav-btn" data-view="purchase-report">Purchase Report</button>
-      <button class="nav-btn" data-view="receipt">Receipt Entry</button>
-      <button class="nav-btn" data-view="payment">Payment Entry</button>
+      <div class="nav-dropdown">
+        <button type="button" class="nav-drop-btn">Master &#9662;</button>
+        <div class="nav-drop-menu">
+          <button type="button" class="nav-btn active" data-view="item">Item</button>
+          <button type="button" class="nav-btn" data-view="party">Party</button>
+        </div>
+      </div>
+      <div class="nav-dropdown">
+        <button type="button" class="nav-drop-btn">Entry &#9662;</button>
+        <div class="nav-drop-menu">
+          <button type="button" class="nav-btn" data-view="sale">Sale</button>
+          <button type="button" class="nav-btn" data-view="purchase">Purchase</button>
+          <button type="button" class="nav-btn" data-view="receipt">Receipt Entry</button>
+          <button type="button" class="nav-btn" data-view="payment">Payment Entry</button>
+        </div>
+      </div>
+      <div class="nav-dropdown">
+        <button type="button" class="nav-drop-btn">Report &#9662;</button>
+        <div class="nav-drop-menu">
+          <button type="button" class="nav-btn" data-view="sale-report">Sale Report</button>
+          <button type="button" class="nav-btn" data-view="purchase-report">Purchase Report</button>
+          <button type="button" class="nav-btn" data-view="party-statement">Party Statement</button>
+          <button type="button" class="nav-btn" data-view="all-party-balance">All Party Balance</button>
+          <button type="button" class="nav-btn" data-view="item-statement">Item Statement</button>
+          <button type="button" class="nav-btn" data-view="all-item-stock">All Item Stock</button>
+        </div>
+      </div>
+      <div class="nav-dropdown">
+        <button type="button" class="nav-drop-btn">Account &#9662;</button>
+        <div class="nav-drop-menu">
+          <div id="nav-current-user" class="nav-user-label">User: admin</div>
+          <button type="button" id="logout-btn" class="nav-logout-btn">Logout</button>
+        </div>
+      </div>
     </nav>
   </header>
 
@@ -522,7 +566,140 @@
         <button class="btn-action" id="pay-new">New</button>
       </div>
     </section>
+    <!-- 9. PARTY STATEMENT -->
+    <section id="view-party-statement" class="view-panel">
+      <div class="panel-title">Party Statement</div>
+      <div class="report-filters">
+        <div class="form-row">
+          <label for="ps-party-input">Party</label>
+          <input type="text" id="ps-party-input" list="ps-party-list" placeholder="Type to filter party..." />
+          <datalist id="ps-party-list"></datalist>
+        </div>
+        <div class="form-row">
+          <label for="ps-from">From Date</label>
+          <input type="date" id="ps-from" />
+        </div>
+        <div class="form-row">
+          <label for="ps-to">To Date</label>
+          <input type="date" id="ps-to" />
+        </div>
+        <div class="action-bar" style="margin-top:0;">
+          <button type="button" class="btn-action" id="ps-view-btn">View</button>
+          <button type="button" class="btn-action" id="ps-pdf-btn">Print PDF</button>
+        </div>
+      </div>
+      <div id="ps-summary" class="statement-summary"></div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Type</th>
+              <th>Ref / Bill No.</th>
+              <th class="num">Debit</th>
+              <th class="num">Credit</th>
+              <th class="num">Running Balance</th>
+            </tr>
+          </thead>
+          <tbody id="ps-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 10. ALL PARTY BALANCE -->
+    <section id="view-all-party-balance" class="view-panel">
+      <div class="panel-title">All Party Balance</div>
+      <div class="action-bar" style="margin-top:0; margin-bottom:10px;">
+        <button type="button" class="btn-action" id="apb-view-btn">Refresh</button>
+        <button type="button" class="btn-action" id="apb-pdf-btn">Print PDF</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>S.No</th>
+              <th>Party Name</th>
+              <th>City</th>
+              <th>Mobile</th>
+              <th class="num">Opening Bal</th>
+              <th class="num">Total Sale</th>
+              <th class="num">Total Receipt</th>
+              <th class="num">Total Purchase</th>
+              <th class="num">Total Payment</th>
+              <th class="num">Current Balance</th>
+            </tr>
+          </thead>
+          <tbody id="apb-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 11. ITEM STATEMENT -->
+    <section id="view-item-statement" class="view-panel">
+      <div class="panel-title">Item Statement</div>
+      <div class="report-filters">
+        <div class="form-row">
+          <label for="is-item-input">Item</label>
+          <input type="text" id="is-item-input" list="is-item-list" placeholder="Type to filter item..." />
+          <datalist id="is-item-list"></datalist>
+        </div>
+        <div class="form-row">
+          <label for="is-from">From Date</label>
+          <input type="date" id="is-from" />
+        </div>
+        <div class="form-row">
+          <label for="is-to">To Date</label>
+          <input type="date" id="is-to" />
+        </div>
+        <div class="action-bar" style="margin-top:0;">
+          <button type="button" class="btn-action" id="is-view-btn">View</button>
+          <button type="button" class="btn-action" id="is-pdf-btn">Print PDF</button>
+        </div>
+      </div>
+      <div id="is-summary" class="statement-summary"></div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Type</th>
+              <th>Bill No.</th>
+              <th>Party</th>
+              <th class="num">In Qty</th>
+              <th class="num">Out Qty</th>
+              <th class="num">Running Stock</th>
+            </tr>
+          </thead>
+          <tbody id="is-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 12. ALL ITEM STOCK -->
+    <section id="view-all-item-stock" class="view-panel">
+      <div class="panel-title">All Item Stock</div>
+      <div class="action-bar" style="margin-top:0; margin-bottom:10px;">
+        <button type="button" class="btn-action" id="ais-view-btn">Refresh</button>
+        <button type="button" class="btn-action" id="ais-pdf-btn">Print PDF</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>S.No</th>
+              <th>Item Name</th>
+              <th class="num">Opening Stock</th>
+              <th class="num">Total Purchased</th>
+              <th class="num">Total Sold</th>
+              <th class="num">Current Stock</th>
+            </tr>
+          </thead>
+          <tbody id="ais-tbody"></tbody>
+        </table>
+      </div>
+    </section>
   </main>
+  </div>
 
   <!-- Shared Datalists -->
   <datalist id="parties-datalist"></datalist>
