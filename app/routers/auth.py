@@ -12,23 +12,23 @@ bp = Blueprint("auth", __name__, url_prefix="/api/auth")
 
 def _get_credentials() -> tuple[str, str]:
     username = os.environ.get("APP_USERNAME", "admin")
-    password = os.environ.get("APP_PASSWORD", "admin123")
+    password = os.environ.get("APP_PASSWORD", "12345678")
     return username, password
 
 
 @bp.post("/login")
 def login():
     data = request.get_json(silent=True) or {}
-    username = str(data.get("username") or "").strip()
+    expected_user, expected_pass = _get_credentials()
+    username = str(data.get("username") or expected_user).strip()
     password = str(data.get("password") or "")
 
-    expected_user, expected_pass = _get_credentials()
     if hmac.compare_digest(username, expected_user) and hmac.compare_digest(password, expected_pass):
         session["user"] = username
         session.permanent = True
         return jsonify({"authenticated": True, "username": username})
 
-    return jsonify({"detail": "Invalid username or password"}), 401
+    return jsonify({"detail": "Invalid password"}), 401
 
 
 @bp.post("/logout")

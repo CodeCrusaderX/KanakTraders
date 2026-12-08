@@ -1045,7 +1045,7 @@ if (loginForm) {
       errEl.textContent = "";
       errEl.classList.add("hidden");
     }
-    const username = $("login-username").value.trim();
+    const username = $("login-username") ? $("login-username").value.trim() : "";
     const password = $("login-password").value;
     try {
       const res = await fetch("/api/auth/login", {
