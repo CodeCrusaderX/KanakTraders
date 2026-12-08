@@ -503,7 +503,7 @@ $("sale-save").addEventListener("click", async () => {
   try {
     const saved = await api("/api/sales", { method: "POST", body: JSON.stringify(getSalePayload()) });
     state.lastSavedSaleId = saved.id;
-    clearSaleForm();
+    fillSaleForm(saved);
     showToast("Sale saved");
   } catch (e) { showToast(e.message); }
 });
@@ -680,8 +680,8 @@ function getPurchasePayload() {
 
 $("pur-save").addEventListener("click", async () => {
   try {
-    await api("/api/purchases", { method: "POST", body: JSON.stringify(getPurchasePayload()) });
-    clearPurchaseForm();
+    const saved = await api("/api/purchases", { method: "POST", body: JSON.stringify(getPurchasePayload()) });
+    fillPurchaseForm(saved);
     showToast("Purchase saved");
   } catch (e) { showToast(e.message); }
 });
@@ -1320,3 +1320,52 @@ $("pur-save")?.addEventListener("click", () => setTimeout(loadNextBillNumbers, 2
 $("pur-clear")?.addEventListener("click", () => setTimeout(loadNextBillNumbers, 50));
 $("pur-new")?.addEventListener("click", () => setTimeout(loadNextBillNumbers, 50));
 document.addEventListener("DOMContentLoaded", loadNextBillNumbers);
+
+function attachBillNoLookup(inputId, idFieldId, apiPath, fillFn) {
+  const input = $(inputId);
+  if (!input) return;
+
+  async function lookupBill() {
+    const billNo = input.value.trim();
+    if (!billNo) return false;
+    try {
+      const rows = await api(`${apiPath}?q=${encodeURIComponent(billNo)}`);
+      const match = (rows || []).find(
+        (r) => (r.bill_no || "").trim().toLowerCase() === billNo.toLowerCase()
+      );
+      if (match) {
+        if ($(idFieldId)?.value !== String(match.id)) {
+          fillFn(match);
+          showToast(`Loaded bill ${match.bill_no}`);
+        }
+        return true;
+      }
+    } catch {}
+    return false;
+  }
+
+  input.addEventListener("keydown", async (e) => {
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    e.stopPropagation();
+    const loaded = await lookupBill();
+    if (!loaded) {
+      const panel = input.closest(".view-panel");
+      if (!panel) return;
+      const fields = Array.from(panel.querySelectorAll("input, select, textarea")).filter(
+        (f) => !f.disabled && f.type !== "hidden" && f.offsetParent !== null
+      );
+      const idx = fields.indexOf(input);
+      if (idx !== -1 && idx + 1 < fields.length) {
+        fields[idx + 1].focus();
+      }
+    }
+  });
+
+  input.addEventListener("change", () => {
+    lookupBill();
+  });
+}
+
+attachBillNoLookup("sale-bill-no", "sale-id", "/api/sales", fillSaleForm);
+attachBillNoLookup("pur-bill-no", "pur-id", "/api/purchases", fillPurchaseForm);
