@@ -501,7 +501,8 @@ function getSalePayload() {
 
 $("sale-save").addEventListener("click", async () => {
   try {
-    await api("/api/sales", { method: "POST", body: JSON.stringify(getSalePayload()) });
+    const saved = await api("/api/sales", { method: "POST", body: JSON.stringify(getSalePayload()) });
+    state.lastSavedSaleId = saved.id;
     clearSaleForm();
     showToast("Sale saved");
   } catch (e) { showToast(e.message); }
@@ -526,12 +527,12 @@ $("sale-delete").addEventListener("click", async () => {
   } catch (e) { showToast(e.message); }
 });
 $("sale-dchallan").addEventListener("click", () => {
-  const id = $("sale-id").value;
+  const id = $("sale-id").value || state.lastSavedSaleId;
   if (!id) return showToast("Save or select a sale bill first");
   window.open(`/api/sales/${id}/pdf/d_challan`, "_blank");
 });
 $("sale-ratebill").addEventListener("click", () => {
-  const id = $("sale-id").value;
+  const id = $("sale-id").value || state.lastSavedSaleId;
   if (!id) return showToast("Save or select a sale bill first");
   window.open(`/api/sales/${id}/pdf/rate_bill`, "_blank");
 });
@@ -1300,3 +1301,22 @@ document.querySelectorAll(".nav-btn").forEach((btn) => {
 
 // Run auth check on startup
 checkAuthOnLoad();
+
+async function loadNextBillNumbers() {
+  try {
+    const s = await api("/api/sales/next-bill-no");
+    if ($("sale-bill-no") && !$("sale-id")?.value) $("sale-bill-no").value = s.next_bill_no;
+  } catch {}
+  try {
+    const p = await api("/api/purchases/next-bill-no");
+    if ($("pur-bill-no") && !$("pur-id")?.value) $("pur-bill-no").value = p.next_bill_no;
+  } catch {}
+}
+
+$("sale-save")?.addEventListener("click", () => setTimeout(loadNextBillNumbers, 200));
+$("sale-clear")?.addEventListener("click", () => setTimeout(loadNextBillNumbers, 50));
+$("sale-new")?.addEventListener("click", () => setTimeout(loadNextBillNumbers, 50));
+$("pur-save")?.addEventListener("click", () => setTimeout(loadNextBillNumbers, 200));
+$("pur-clear")?.addEventListener("click", () => setTimeout(loadNextBillNumbers, 50));
+$("pur-new")?.addEventListener("click", () => setTimeout(loadNextBillNumbers, 50));
+document.addEventListener("DOMContentLoaded", loadNextBillNumbers);

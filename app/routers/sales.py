@@ -250,3 +250,9 @@ def download_sale_pdf(sale_id: int, mode: str):
         as_attachment=True,
         download_name=pdf_path.name,
     )
+
+
+@router.get("/next-bill-no")
+def get_next_sale_bill_no():
+    db = get_db_session()
+    return {"next_bill_no": next_sequential_no(db, Sale, Sale.bill_no)}

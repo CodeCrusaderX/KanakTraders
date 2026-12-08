@@ -237,3 +237,9 @@ def download_purchase_pdf(purchase_id: int):
         as_attachment=True,
         download_name=pdf_path.name,
     )
+
+
+@router.get("/next-bill-no")
+def get_next_purchase_bill_no():
+    db = get_db_session()
+    return {"next_bill_no": next_sequential_no(db, Purchase, Purchase.bill_no)}
