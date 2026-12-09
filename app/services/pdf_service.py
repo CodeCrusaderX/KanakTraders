@@ -1,4 +1,4 @@
-"""PDF generation service for 1/4th A4 (105mm x 148.5mm) white-labeled prints using fpdf2."""
+"""PDF generation service for 1/4th A4 (top-left 105mm x 147mm quadrant on A4) white-labeled prints using fpdf2."""
 
 from __future__ import annotations
 
@@ -10,10 +10,14 @@ from fpdf import FPDF
 from app.db import REPORTS_DIR
 from app.models import Sale
 
-A6_WIDTH = 105.0
-A6_HEIGHT = 147.0
-MARGIN = 5.0
-USABLE_W = A6_WIDTH - 2 * MARGIN  # 95.0 mm
+A4_WIDTH = 210.0
+A4_HEIGHT = 297.0
+QUAD_WIDTH = 105.0
+QUAD_HEIGHT = 147.0
+MARGIN = 8.0
+RIGHT_MARGIN = A4_WIDTH - QUAD_WIDTH + MARGIN  # 113.0 mm (keeps x <= 97mm)
+BOTTOM_MARGIN = A4_HEIGHT - QUAD_HEIGHT + MARGIN  # 158.0 mm (auto page break at y = 139mm)
+USABLE_W = QUAD_WIDTH - 2 * MARGIN  # 89.0 mm (x: 8mm..97mm)
 
 
 def _safe_filename(text: str) -> str:
@@ -21,10 +25,10 @@ def _safe_filename(text: str) -> str:
 
 
 def _new_quarter_a4_pdf() -> FPDF:
-    """Create an FPDF instance sized to 1/4th A4 (105mm x 148.5mm)."""
-    pdf = FPDF(orientation="P", unit="mm", format=(A6_WIDTH, A6_HEIGHT))
-    pdf.set_margins(MARGIN, MARGIN, MARGIN)
-    pdf.set_auto_page_break(auto=True, margin=MARGIN)
+    """Create an A4 FPDF instance constrained to the top-left 1/4th A4 quadrant (105mm x 147mm)."""
+    pdf = FPDF(orientation="P", unit="mm", format="A4")
+    pdf.set_margins(MARGIN, MARGIN, RIGHT_MARGIN)
+    pdf.set_auto_page_break(auto=True, margin=BOTTOM_MARGIN)
     pdf.add_page()
     return pdf
 
@@ -64,10 +68,10 @@ def generate_sale_pdf(
     # Table Header
     pdf.set_font("Helvetica", "B", 7.5)
     if is_challan:
-        col_widths = [10.0, 65.0, 20.0]
+        col_widths = [10.0, 59.0, 20.0]
         headers = ["S.No", "Item", "Qty."]
     else:
-        col_widths = [9.0, 40.0, 14.0, 15.0, 17.0]
+        col_widths = [9.0, 34.0, 14.0, 15.0, 17.0]
         headers = ["S.No", "Item", "Qty.", "Rate", "Amount"]
 
     for w, h in zip(col_widths, headers):
@@ -92,10 +96,10 @@ def generate_sale_pdf(
     # Totals
     pdf.set_font("Helvetica", "B", 7.5)
     if is_challan:
-        pdf.cell(75.0, 5, "Total Qty:", border=1, align="R")
+        pdf.cell(69.0, 5, "Total Qty:", border=1, align="R")
         pdf.cell(20.0, 5, f"{float(sale.total_qty):.2f}", border=1, align="R", new_x="LMARGIN", new_y="NEXT")
     else:
-        label_w = 63.0
+        label_w = 57.0
         val_w = 32.0
         pdf.cell(label_w, 4.5, "Sub Total:", border=1, align="R")
         pdf.cell(val_w, 4.5, f"{float(sale.sub_total):.2f}", border=1, align="R", new_x="LMARGIN", new_y="NEXT")
@@ -136,7 +140,7 @@ def generate_purchase_pdf(purchase) -> Path:
         pdf.cell(USABLE_W, 4.5, f"Mob: {purchase.party_mobile}", border=1, new_x="LMARGIN", new_y="NEXT")
     pdf.ln(2)
 
-    col_widths = [9.0, 40.0, 14.0, 15.0, 17.0]
+    col_widths = [9.0, 34.0, 14.0, 15.0, 17.0]
     headers = ["S.No", "Item", "Qty.", "Rate", "Amount"]
     pdf.set_font("Helvetica", "B", 7.5)
     for w, h in zip(col_widths, headers):
@@ -155,7 +159,7 @@ def generate_purchase_pdf(purchase) -> Path:
 
     pdf.ln(1.5)
     pdf.set_font("Helvetica", "B", 7.5)
-    label_w, val_w = 63.0, 32.0
+    label_w, val_w = 57.0, 32.0
     pdf.cell(label_w, 4.5, "Sub Total:", border=1, align="R")
     pdf.cell(val_w, 4.5, f"{float(purchase.sub_total):.2f}", border=1, align="R", new_x="LMARGIN", new_y="NEXT")
     pdf.cell(label_w, 4.5, "Adj.:", border=1, align="R")
@@ -204,7 +208,7 @@ def generate_report_pdf(
         pdf.cell(USABLE_W, 4, f"Period: {d_from} to {d_to}", new_x="LMARGIN", new_y="NEXT", align="C")
     pdf.ln(1.5)
 
-    col_widths = [9.0, 18.0, 18.0, 32.0, 18.0]
+    col_widths = [8.0, 17.0, 17.0, 29.0, 18.0]
     headers = ["S.No", "Date", "Bill No", "Party", "Net Amt"]
     pdf.set_font("Helvetica", "B", 7)
     for w, h in zip(col_widths, headers):
@@ -225,7 +229,7 @@ def generate_report_pdf(
         pdf.ln()
 
     pdf.set_font("Helvetica", "B", 7.5)
-    pdf.cell(77.0, 5, "Grand Total:", border=1, align="R")
+    pdf.cell(71.0, 5, "Grand Total:", border=1, align="R")
     pdf.cell(18.0, 5, f"{grand_total:.2f}", border=1, align="R", new_x="LMARGIN", new_y="NEXT")
 
     pdf.output(str(output_path))
@@ -290,7 +294,7 @@ def generate_party_statement_pdf(data: dict) -> Path:
     pdf.cell(USABLE_W, 4.5, f"Opening Balance: {data['opening_balance']}", new_x="LMARGIN", new_y="NEXT")
     pdf.ln(1)
 
-    col_widths = [17.0, 14.0, 18.0, 15.0, 15.0, 16.0]
+    col_widths = [16.0, 13.0, 16.0, 14.0, 14.0, 16.0]
     headers = ["Date", "Type", "Ref No", "Debit", "Credit", "Balance"]
     pdf.set_font("Helvetica", "B", 6.5)
     for w, h in zip(col_widths, headers):
@@ -329,7 +333,7 @@ def generate_all_party_balance_pdf(data: dict) -> Path:
     pdf.cell(USABLE_W, 5.5, "ALL PARTY BALANCE", new_x="LMARGIN", new_y="NEXT", align="C")
     pdf.ln(1)
 
-    col_widths = [8.0, 29.0, 14.0, 14.0, 14.0, 16.0]
+    col_widths = [8.0, 25.0, 13.5, 13.5, 13.5, 15.5]
     headers = ["SNo", "Party", "Op.Bal", "Sale+Pay", "Pur+Rec", "Balance"]
     pdf.set_font("Helvetica", "B", 6.5)
     for w, h in zip(col_widths, headers):
@@ -376,7 +380,7 @@ def generate_item_statement_pdf(data: dict) -> Path:
     pdf.cell(USABLE_W, 4.5, f"Opening Stock: {data['opening_stock']}", new_x="LMARGIN", new_y="NEXT")
     pdf.ln(1)
 
-    col_widths = [16.0, 13.0, 15.0, 21.0, 10.0, 10.0, 10.0]
+    col_widths = [15.0, 12.0, 14.0, 18.0, 10.0, 10.0, 10.0]
     headers = ["Date", "Type", "Bill No", "Party", "In", "Out", "Stock"]
     pdf.set_font("Helvetica", "B", 6)
     for w, h in zip(col_widths, headers):
@@ -416,7 +420,7 @@ def generate_all_item_stock_pdf(data: dict) -> Path:
     pdf.cell(USABLE_W, 5.5, "ALL ITEM STOCK", new_x="LMARGIN", new_y="NEXT", align="C")
     pdf.ln(1)
 
-    col_widths = [9.0, 34.0, 13.0, 13.0, 13.0, 13.0]
+    col_widths = [8.0, 29.0, 13.0, 13.0, 13.0, 13.0]
     headers = ["SNo", "Item Name", "Op.Stk", "Pur.", "Sold", "Stock"]
     pdf.set_font("Helvetica", "B", 6.5)
     for w, h in zip(col_widths, headers):
