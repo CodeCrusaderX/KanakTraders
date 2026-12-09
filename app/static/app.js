@@ -704,12 +704,12 @@ $("sale-delete").addEventListener("click", async () => {
 $("sale-dchallan").addEventListener("click", () => {
   const id = $("sale-id").value || state.lastSavedSaleId;
   if (!id) return showToast("Save or select a sale bill first");
-  window.open(`/api/sales/${id}/pdf/d_challan`, "_blank");
+  printPdfsDirect([`/api/sales/${id}/pdf/d_challan`]);
 });
 $("sale-ratebill").addEventListener("click", () => {
   const id = $("sale-id").value || state.lastSavedSaleId;
   if (!id) return showToast("Save or select a sale bill first");
-  window.open(`/api/sales/${id}/pdf/rate_bill`, "_blank");
+  printPdfsDirect([`/api/sales/${id}/pdf/rate_bill`]);
 });
 $("sale-clear").addEventListener("click", clearSaleForm);
 $("sale-new").addEventListener("click", newSaleForm);
@@ -1212,6 +1212,37 @@ function openPrintChecklistModal({ title, options, onOk }) {
   $("print-checklist-ok")?.focus();
 }
 
+function printPdfsDirect(urls) {
+  if (!urls || !urls.length) return;
+  let idx = 0;
+  function printNext() {
+    if (idx >= urls.length) return;
+    const url = urls[idx++];
+    const iframe = document.createElement("iframe");
+    iframe.style.position = "fixed";
+    iframe.style.right = "0";
+    iframe.style.bottom = "0";
+    iframe.style.width = "0";
+    iframe.style.height = "0";
+    iframe.style.border = "0";
+    iframe.src = url;
+    iframe.onload = () => {
+      try {
+        iframe.contentWindow.focus();
+        iframe.contentWindow.print();
+      } catch {
+        window.open(url, "_blank");
+      }
+      setTimeout(() => {
+        iframe.remove();
+        printNext();
+      }, 600);
+    };
+    document.body.appendChild(iframe);
+  }
+  printNext();
+}
+
 function closePrintChecklistModal(confirmed) {
   const modal = $("print-checklist-modal");
   if (!modal || !modal.classList.contains("open")) return;
@@ -1219,12 +1250,10 @@ function closePrintChecklistModal(confirmed) {
   const stateCopy = printChecklistState;
   printChecklistState = null;
   if (confirmed && stateCopy) {
-    stateCopy.options.forEach((opt) => {
-      const cb = $(opt.id);
-      if (cb && cb.checked && opt.url) {
-        window.open(opt.url, "_blank");
-      }
-    });
+    const urls = stateCopy.options
+      .filter((opt) => $(opt.id)?.checked && opt.url)
+      .map((opt) => opt.url);
+    printPdfsDirect(urls);
     stateCopy.onOk?.();
   }
 }
