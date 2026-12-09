@@ -127,7 +127,7 @@ def download_sale_report_pdf():
     return send_file(
         str(pdf_path),
         mimetype="application/pdf",
-        as_attachment=True,
+        as_attachment=False,
         download_name=pdf_path.name,
     )
 
@@ -258,7 +258,7 @@ def download_sale_pdf(sale_id: int, mode: str):
     return send_file(
         str(pdf_path),
         mimetype="application/pdf",
-        as_attachment=True,
+        as_attachment=False,
         download_name=pdf_path.name,
     )
 

@@ -124,7 +124,7 @@ def download_purchase_report_pdf():
     return send_file(
         str(pdf_path),
         mimetype="application/pdf",
-        as_attachment=True,
+        as_attachment=False,
         download_name=pdf_path.name,
     )
 
@@ -245,7 +245,7 @@ def download_purchase_pdf(purchase_id: int):
     return send_file(
         str(pdf_path),
         mimetype="application/pdf",
-        as_attachment=True,
+        as_attachment=False,
         download_name=pdf_path.name,
     )
 
