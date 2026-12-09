@@ -459,6 +459,7 @@ function clearSaleForm() {
   $("sale-items-body").innerHTML = "";
   $("sale-sub-total").value = "";
   $("sale-adj").value = "";
+  $("sale-remark").value = "";
   $("sale-net-total").value = "";
 }
 
@@ -485,10 +486,37 @@ function fillSaleForm(s) {
   (s.items || []).forEach((it) => addTxRow("sale-items-body", () => recalcTx("sale-items-body", "sale-sub-total", "sale-adj", "sale-net-total"), it));
   $("sale-sub-total").value = fmt2(s.sub_total);
   $("sale-adj").value = fmt2(s.adj_amount);
+  $("sale-remark").value = s.remark || "";
   $("sale-net-total").value = fmt2(s.net_total);
 }
 
+function validateTxPartyAndItems(partyInputId, partyIdInputId, tbodyId) {
+  const partyName = $(partyInputId).value.trim();
+  const partyId = Number($(partyIdInputId).value);
+  const matchedParty = state.parties.find(
+    (p) => p.id === partyId && p.party_name.trim().toLowerCase() === partyName.toLowerCase()
+  );
+  if (!matchedParty) {
+    throw new Error(`No party found like '${partyName}'`);
+  }
+  const rows = $(tbodyId).querySelectorAll("tr");
+  for (const tr of rows) {
+    const itemName = tr.querySelector(".tx-item-input")?.value.trim() || "";
+    const itemId = Number(tr.querySelector(".tx-item-id")?.value || 0);
+    const qty = tr.querySelector(".tx-qty")?.value.trim() || "";
+    const rate = tr.querySelector(".tx-rate")?.value.trim() || "";
+    if (!itemName && !qty && !rate) continue;
+    const matchedItem = state.items.find(
+      (it) => it.id === itemId && it.item_name.trim().toLowerCase() === itemName.toLowerCase()
+    );
+    if (!matchedItem) {
+      throw new Error(`No item found like '${itemName}'`);
+    }
+  }
+}
+
 function getSalePayload() {
+  validateTxPartyAndItems("sale-party-input", "sale-party-id", "sale-items-body");
   return {
     bill_no: $("sale-bill-no").value.trim(),
     bill_date: $("sale-bill-date").value,
@@ -499,6 +527,7 @@ function getSalePayload() {
     party_state: $("sale-party-state").value.trim(),
     party_mobile: $("sale-party-mobile").value.trim(),
     adj_amount: numVal("sale-adj"),
+    remark: $("sale-remark").value.trim(),
     items: collectTxItems("sale-items-body"),
   };
 }
@@ -652,6 +681,7 @@ function clearPurchaseForm() {
   $("pur-items-body").innerHTML = "";
   $("pur-sub-total").value = "";
   $("pur-adj").value = "";
+  $("pur-remark").value = "";
   $("pur-net-total").value = "";
 }
 
@@ -678,10 +708,12 @@ function fillPurchaseForm(p) {
   (p.items || []).forEach((it) => addTxRow("pur-items-body", () => recalcTx("pur-items-body", "pur-sub-total", "pur-adj", "pur-net-total"), it));
   $("pur-sub-total").value = fmt2(p.sub_total);
   $("pur-adj").value = fmt2(p.adj_amount);
+  $("pur-remark").value = p.remark || "";
   $("pur-net-total").value = fmt2(p.net_total);
 }
 
 function getPurchasePayload() {
+  validateTxPartyAndItems("pur-party-input", "pur-party-id", "pur-items-body");
   return {
     bill_no: $("pur-bill-no").value.trim(),
     bill_date: $("pur-bill-date").value,
@@ -692,6 +724,7 @@ function getPurchasePayload() {
     party_state: $("pur-party-state").value.trim(),
     party_mobile: $("pur-party-mobile").value.trim(),
     adj_amount: numVal("pur-adj"),
+    remark: $("pur-remark").value.trim(),
     items: collectTxItems("pur-items-body"),
   };
 }
@@ -1107,6 +1140,7 @@ document.addEventListener("keydown", (e) => {
     const partyId = isSale ? "sale-party-input" : "pur-party-input";
     const addBtnId = isSale ? "sale-add-item" : "pur-add-item";
     const adjId = isSale ? "sale-adj" : "pur-adj";
+    const remarkId = isSale ? "sale-remark" : "pur-remark";
     const saveId = isSale ? "sale-save" : "pur-save";
 
     if (el.id === partyId) {
@@ -1133,6 +1167,11 @@ document.addEventListener("keydown", (e) => {
       return;
     }
     if (el.id === adjId) {
+      e.preventDefault();
+      $(remarkId)?.focus();
+      return;
+    }
+    if (el.id === remarkId) {
       e.preventDefault();
       $(saveId)?.focus();
       return;
@@ -1300,6 +1339,7 @@ async function loadPartyStatement() {
           <td>${r.date}</td>
           <td>${r.type}</td>
           <td>${r.ref_no}</td>
+          <td>${r.remark || ""}</td>
           <td class="num">${r.debit}</td>
           <td class="num">${r.credit}</td>
           <td class="num">${r.running_balance}</td>

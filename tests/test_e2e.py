@@ -333,3 +333,98 @@ def test_phase3_statements_balances_stock_and_logout(client):
     lo = client.post("/api/auth/logout")
     assert lo.status_code == 200
     assert client.get("/api/items").status_code == 401
+
+
+
+def test_phase4_uniqueness_strict_validation_and_remarks(client):
+    assert client.post("/api/auth/login", json={"username": "admin", "password": "admin123"}).status_code == 200
+    # 1. Case-insensitive uniqueness on Item Master
+    r1 = client.post("/api/items", json={"item_name": "Cement", "sale_rate": "400.00"})
+    assert r1.status_code == 201
+    r_dup = client.post("/api/items", json={"item_name": "CEMENT", "sale_rate": "410.00"})
+    assert r_dup.status_code == 409
+    assert "already exists" in r_dup.get_json()["detail"]
+
+    r2 = client.post("/api/items", json={"item_name": "Sand", "sale_rate": "50.00"})
+    assert r2.status_code == 201
+    r_put_dup = client.put(f"/api/items/{r2.get_json()['id']}", json={"item_name": "cement", "sale_rate": "50.00"})
+    assert r_put_dup.status_code == 409
+
+    # 2. Case-insensitive uniqueness on Party Master
+    p1 = client.post("/api/parties", json={"party_name": "Alpha Traders"})
+    assert p1.status_code == 201
+    p_dup = client.post("/api/parties", json={"party_name": "ALPHA TRADERS"})
+    assert p_dup.status_code == 409
+    assert "already exists" in p_dup.get_json()["detail"]
+
+    p2 = client.post("/api/parties", json={"party_name": "Beta Traders"})
+    assert p2.status_code == 201
+    p_put_dup = client.put(f"/api/parties/{p2.get_json()['id']}", json={"party_name": "alpha traders"})
+    assert p_put_dup.status_code == 409
+
+    item_id = r1.get_json()["id"]
+    party_id = p1.get_json()["id"]
+
+    # 3. Strict Sale & Purchase validation
+    bad_party_sale = client.post(
+        "/api/sales",
+        json={
+            "bill_date": "2026-04-01",
+            "party_id": 999999,
+            "party_name": "al",
+            "items": [{"s_no": 1, "item_id": item_id, "item_name": "Cement", "qty": "1", "rate": "400"}],
+        },
+    )
+    assert bad_party_sale.status_code == 400
+    assert "No party found like 'al'" in bad_party_sale.get_json()["detail"]
+
+    bad_item_pur = client.post(
+        "/api/purchases",
+        json={
+            "bill_date": "2026-04-01",
+            "party_id": party_id,
+            "party_name": "Alpha Traders",
+            "items": [{"s_no": 1, "item_id": 999999, "item_name": "ce", "qty": "1", "rate": "400"}],
+        },
+    )
+    assert bad_item_pur.status_code == 400
+    assert "No item found like 'ce'" in bad_item_pur.get_json()["detail"]
+
+    # 4. Remark in Sale, Purchase & Party Statement + PDF
+    s_res = client.post(
+        "/api/sales",
+        json={
+            "bill_date": "2026-04-01",
+            "party_id": party_id,
+            "party_name": "Alpha Traders",
+            "remark": "Urgent site delivery",
+            "items": [{"s_no": 1, "item_id": item_id, "item_name": "Cement", "qty": "2", "rate": "400"}],
+        },
+    )
+    assert s_res.status_code == 201
+    assert s_res.get_json()["remark"] == "Urgent site delivery"
+
+    pur_res = client.post(
+        "/api/purchases",
+        json={
+            "bill_date": "2026-04-02",
+            "party_id": party_id,
+            "party_name": "Alpha Traders",
+            "remark": "Godown stock",
+            "items": [{"s_no": 1, "item_id": item_id, "item_name": "Cement", "qty": "5", "rate": "350"}],
+        },
+    )
+    assert pur_res.status_code == 201
+    assert pur_res.get_json()["remark"] == "Godown stock"
+
+    ps = client.get(f"/api/reports/party-statement?party_id={party_id}")
+    assert ps.status_code == 200
+    remarks = [row["remark"] for row in ps.get_json()["rows"]]
+    assert "Urgent site delivery" in remarks
+    assert "Godown stock" in remarks
+
+    ps_pdf = client.get(f"/api/reports/party-statement/pdf?party_id={party_id}")
+    assert ps_pdf.status_code == 200
+    pdf_file = client.get(ps_pdf.get_json()["url"])
+    assert pdf_file.status_code == 200
+    assert pdf_file.data.startswith(b"%PDF")

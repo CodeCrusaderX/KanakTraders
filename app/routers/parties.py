@@ -56,6 +56,13 @@ def create_party():
     db = get_db_session()
     payload = validate_body(PartyCreate)
     data = payload.model_dump()
+    existing_name = (
+        db.query(Party)
+        .filter(func.lower(Party.party_name) == data["party_name"].strip().lower())
+        .first()
+    )
+    if existing_name:
+        raise ApiError(409, f"Party '{data['party_name']}' already exists")
     if not data.get("party_code"):
         last_party = db.query(Party).order_by(Party.id.desc()).first()
         next_num = (last_party.id + 1) if last_party else 1
@@ -79,6 +86,13 @@ def update_party(party_id: int):
         raise ApiError(404, "Party not found")
     payload = validate_body(PartyUpdate)
     data = payload.model_dump()
+    existing_name = (
+        db.query(Party)
+        .filter(func.lower(Party.party_name) == data["party_name"].strip().lower(), Party.id != party_id)
+        .first()
+    )
+    if existing_name:
+        raise ApiError(409, f"Party '{data['party_name']}' already exists")
     if not data.get("party_code"):
         data["party_code"] = party.party_code
     for field, value in data.items():

@@ -105,3 +105,21 @@ Legend: `[ ]` Pending | `[/]` In Progress | `[x]` Completed
 ### 6. Verification
 - [x] Expand `tests/test_e2e.py` to test login/logout, Party Statement, All Party Balance, Item Statement, All Item Stock, and their 1/4th A4 PDFs
 - [x] Run `.venv/bin/python -m pytest -v tests/test_e2e.py` and verify all tests pass
+
+
+## Phase 4: Strict Validation, Remarks & Uniform Button Styling
+### 1. Case-Insensitive Uniqueness & Strict Master Validation (Item & Party)
+- [x] Item Master (`app/routers/items.py`): Enforce case-insensitive uniqueness on `item_name` on both `POST` and `PUT` (`409` `"Item '<name>' already exists"`)
+- [x] Party Master (`app/routers/parties.py`): Enforce case-insensitive uniqueness on `party_name` on both `POST` and `PUT` (`409` `"Party '<name>' already exists"`)
+- [x] Strict Sale & Purchase Validation (`app/static/app.js`, `app/routers/sales.py`, `app/routers/purchases.py`): Reject non-matching Party or Item with `"No item found like '<name>'"` / `"No party found like '<name>'"`
+
+### 2. Remark Field in Sale, Purchase & Party Statement
+- [x] Database & API (`app/models.py`, `app/db.py`, `app/schemas.py`, `app/routers/sales.py`, `app/routers/purchases.py`): Add `remark` (`String(255)`, nullable) to `Sale` and `Purchase`
+- [x] UI (`app/static/index.html`, `app/static/app.js`): Add `#sale-remark` / `#pur-remark` above action buttons and update Enter-key flow (`Adj.` → `Remark` → `Save`)
+- [x] Party Statement (`app/routers/reports.py`, `app/static/index.html`, `app/static/app.js`, `app/services/pdf_service.py`): Include `remark` in Party Statement transactions, UI table, and 1/4th A4 PDF
+
+### 3. Uniform Greyish Button Styling
+- [x] `app/static/styles.css`: Uniform greyish `.btn-action` styling (`background: #f8fafc`, `color: var(--text)`, `border: 1px solid var(--border)`) with clear `:hover`, `:focus`, and `:focus-visible` states
+
+### 4. Verification
+- [x] Expand `tests/test_e2e.py` for Phase 4 features and run `APP_PASSWORD=admin123 .venv/bin/python -m pytest -v tests/test_e2e.py`

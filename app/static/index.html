@@ -243,7 +243,12 @@
       </div>
 
       <div class="tx-footer">
-        <div class="btn-bar" style="margin-top: 0;">
+        <div>
+          <div class="form-row" style="margin-bottom: 10px;">
+            <label for="sale-remark">Remark</label>
+            <input type="text" id="sale-remark" maxlength="255" />
+          </div>
+          <div class="btn-bar" style="margin-top: 0;">
           <button class="btn-action btn-primary" id="sale-save">Save</button>
           <button class="btn-action" id="sale-new">New</button>
           <button class="btn-action" id="sale-update">Update</button>
@@ -252,6 +257,7 @@
           <button class="btn-action btn-success" id="sale-ratebill">Rate Bill</button>
           <button class="btn-action" id="sale-search">Search</button>
           <button class="btn-action" id="sale-clear">Clear</button>
+          </div>
         </div>
         <div class="totals-stack">
           <div class="form-row">
@@ -385,7 +391,12 @@
       </div>
 
       <div class="tx-footer">
-        <div class="btn-bar" style="margin-top: 0;">
+        <div>
+          <div class="form-row" style="margin-bottom: 10px;">
+            <label for="pur-remark">Remark</label>
+            <input type="text" id="pur-remark" maxlength="255" />
+          </div>
+          <div class="btn-bar" style="margin-top: 0;">
           <button class="btn-action btn-primary" id="pur-save">Save</button>
           <button class="btn-action" id="pur-new">New</button>
           <button class="btn-action" id="pur-update">Update</button>
@@ -393,6 +404,7 @@
           <button class="btn-action btn-success" id="pur-print">Print PDF</button>
           <button class="btn-action" id="pur-search">Search</button>
           <button class="btn-action" id="pur-clear">Clear</button>
+          </div>
         </div>
         <div class="totals-stack">
           <div class="form-row">
@@ -592,6 +604,7 @@
               <th>Date</th>
               <th>Type</th>
               <th>Ref / Bill No.</th>
+              <th>Remark</th>
               <th class="num">Debit</th>
               <th class="num">Credit</th>
               <th class="num">Running Balance</th>

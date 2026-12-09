@@ -10,7 +10,7 @@ from sqlalchemy import or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import joinedload
 
-from app.models import Party, Purchase, PurchaseItem
+from app.models import Item, Party, Purchase, PurchaseItem
 from app.routers._helpers import ApiError, get_db_session, validate_body
 from app.schemas import PurchaseCreate, PurchaseOut, PurchaseUpdate
 from app.services.pdf_service import generate_purchase_pdf, generate_report_pdf
@@ -140,13 +140,23 @@ def get_purchase(purchase_id: int):
     return jsonify(PurchaseOut.model_validate(purchase).model_dump(mode="json"))
 
 
+def _validate_party_and_items(db, payload: PurchaseCreate | PurchaseUpdate) -> Party:
+    party = db.query(Party).filter(Party.id == payload.party_id).first()
+    if not party:
+        name = (payload.party_name or "").strip() or str(payload.party_id)
+        raise ApiError(400, f"No party found like '{name}'")
+    for line in payload.items:
+        item = db.query(Item).filter(Item.id == line.item_id).first() if line.item_id else None
+        if not item:
+            raise ApiError(400, f"No item found like '{line.item_name.strip()}'")
+    return party
+
+
 @bp.post("")
 def create_purchase():
     db = get_db_session()
     payload = validate_body(PurchaseCreate)
-    party = db.query(Party).filter(Party.id == payload.party_id).first()
-    if not party:
-        raise ApiError(404, "Selected party not found")
+    _validate_party_and_items(db, payload)
 
     bill_no = (payload.bill_no or "").strip() or next_sequential_no(db, Purchase, "bill_no")
     total_qty, sub_total, net_total, line_models = _compute_totals(payload)
@@ -160,6 +170,7 @@ def create_purchase():
         party_state=payload.party_state.strip(),
         party_mobile=payload.party_mobile.strip(),
         remarks=payload.remarks.strip(),
+        remark=(payload.remark or "").strip(),
         total_qty=total_qty,
         sub_total=sub_total,
         adj_amount=payload.adj_amount,
@@ -185,6 +196,7 @@ def update_purchase(purchase_id: int):
         raise ApiError(404, "Purchase bill not found")
 
     payload = validate_body(PurchaseUpdate)
+    _validate_party_and_items(db, payload)
     total_qty, sub_total, net_total, line_models = _compute_totals(payload)
     purchase.bill_no = payload.bill_no.strip()
     purchase.bill_date = payload.bill_date
@@ -195,6 +207,7 @@ def update_purchase(purchase_id: int):
     purchase.party_state = payload.party_state.strip()
     purchase.party_mobile = payload.party_mobile.strip()
     purchase.remarks = payload.remarks.strip()
+    purchase.remark = (payload.remark or "").strip()
     purchase.total_qty = total_qty
     purchase.sub_total = sub_total
     purchase.adj_amount = payload.adj_amount

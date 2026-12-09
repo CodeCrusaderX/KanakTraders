@@ -119,6 +119,7 @@ class SaleBase(BaseModel):
     party_gstin: str = Field(default="", max_length=20)
     payment_mode: str = Field(default="Cash", min_length=1, max_length=32)
     remarks: str = Field(default="", max_length=255)
+    remark: str | None = Field(default="", max_length=255)
     adj_amount: Decimal = Field(default=Decimal("0.00"))
     discount_amount: Decimal = Field(default=Decimal("0.00"), ge=0)
     other_charges: Decimal = Field(default=Decimal("0.00"), ge=0)
@@ -146,6 +147,7 @@ class SaleOut(BaseModel):
     party_gstin: str
     payment_mode: str
     remarks: str
+    remark: str | None = ""
     total_qty: Decimal
     sub_total: Decimal
     adj_amount: Decimal
@@ -180,6 +182,7 @@ class PurchaseBase(BaseModel):
     party_state: str = Field(default="", max_length=120)
     party_mobile: str = Field(default="", max_length=20)
     remarks: str = Field(default="", max_length=255)
+    remark: str | None = Field(default="", max_length=255)
     adj_amount: Decimal = Field(default=Decimal("0.00"))
     items: List[PurchaseItemIn] = Field(..., min_length=1)
 
@@ -203,6 +206,7 @@ class PurchaseOut(BaseModel):
     party_state: str
     party_mobile: str
     remarks: str
+    remark: str | None = ""
     total_qty: Decimal
     sub_total: Decimal
     adj_amount: Decimal

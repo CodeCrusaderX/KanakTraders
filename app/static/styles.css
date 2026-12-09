@@ -170,12 +170,14 @@ input[readonly] {
 
 .btn-action:hover {
   background: #e2e8f0;
+  border-color: var(--primary);
 }
 
 .btn:focus,
 .btn:focus-visible,
 .btn-action:focus,
 .btn-action:focus-visible {
+  border-color: var(--primary);
   outline: 2px solid var(--primary);
   outline-offset: 2px;
   box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.28);
@@ -194,34 +196,19 @@ input[readonly] {
   animation: refreshedFlash 0.6s ease-out;
 }
 
-.btn-primary {
-  background: var(--primary);
-  color: #fff;
+.btn-action.btn-primary,
+.btn-action.btn-danger,
+.btn-action.btn-success {
+  background: #f8fafc;
+  color: var(--text);
+  border: 1px solid var(--border);
+}
+
+.btn-action.btn-primary:hover,
+.btn-action.btn-danger:hover,
+.btn-action.btn-success:hover {
+  background: #e2e8f0;
   border-color: var(--primary);
-}
-
-.btn-primary:hover {
-  background: var(--primary-hover);
-}
-
-.btn-danger {
-  background: var(--danger);
-  color: #fff;
-  border-color: var(--danger);
-}
-
-.btn-danger:hover {
-  background: #991b1b;
-}
-
-.btn-success {
-  background: var(--success);
-  color: #fff;
-  border-color: var(--success);
-}
-
-.btn-success:hover {
-  background: #166534;
 }
 
 .btn-small {

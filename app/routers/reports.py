@@ -45,19 +45,19 @@ def _build_party_statement_data(
         raise ApiError(404, "Party not found")
 
     opening = Decimal(party.opening_balance or 0)
-    txns: list[tuple[date, int, int, str, str, Decimal, Decimal]] = []
+    txns: list[tuple[date, int, int, str, str, Decimal, Decimal, str]] = []
 
     for s in db.query(Sale).filter(Sale.party_id == party_id).all():
-        txns.append((s.bill_date, 1, s.id, "Sale", s.bill_no, Decimal(s.net_total or 0), Decimal("0.00")))
+        txns.append((s.bill_date, 1, s.id, "Sale", s.bill_no, Decimal(s.net_total or 0), Decimal("0.00"), s.remark or ""))
 
     for p in db.query(Purchase).filter(Purchase.party_id == party_id).all():
-        txns.append((p.bill_date, 2, p.id, "Purchase", p.bill_no, Decimal("0.00"), Decimal(p.net_total or 0)))
+        txns.append((p.bill_date, 2, p.id, "Purchase", p.bill_no, Decimal("0.00"), Decimal(p.net_total or 0), p.remark or ""))
 
     for r in db.query(Receipt).filter(Receipt.party_id == party_id).all():
-        txns.append((r.receipt_date, 3, r.id, "Receipt", r.receipt_no, Decimal("0.00"), Decimal(r.amount or 0)))
+        txns.append((r.receipt_date, 3, r.id, "Receipt", r.receipt_no, Decimal("0.00"), Decimal(r.amount or 0), r.remark or ""))
 
     for pay in db.query(Payment).filter(Payment.party_id == party_id).all():
-        txns.append((pay.payment_date, 4, pay.id, "Payment", pay.payment_no, Decimal(pay.amount or 0), Decimal("0.00")))
+        txns.append((pay.payment_date, 4, pay.id, "Payment", pay.payment_no, Decimal(pay.amount or 0), Decimal("0.00"), pay.remark or ""))
 
     txns.sort(key=lambda t: (t[0], t[1], t[2]))
 
@@ -66,7 +66,7 @@ def _build_party_statement_data(
     total_debit = Decimal("0.00")
     total_credit = Decimal("0.00")
 
-    for txn_date, _order, _tid, txn_type, ref_no, debit, credit in txns:
+    for txn_date, _order, _tid, txn_type, ref_no, debit, credit, remark in txns:
         if from_date and txn_date < from_date:
             effective_opening += debit - credit
             continue
@@ -77,6 +77,7 @@ def _build_party_statement_data(
                 "date": txn_date.isoformat(),
                 "type": txn_type,
                 "ref_no": ref_no,
+                "remark": remark,
                 "debit": _fmt2(debit),
                 "credit": _fmt2(credit),
                 "running_balance": "0.00",

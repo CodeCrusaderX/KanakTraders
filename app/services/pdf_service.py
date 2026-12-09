@@ -295,29 +295,30 @@ def generate_party_statement_pdf(data: dict) -> Path:
     pdf.cell(USABLE_W, 4.5, f"Opening Balance: {data['opening_balance']}", new_x="LMARGIN", new_y="NEXT")
     pdf.ln(1)
 
-    col_widths = [16.0, 13.0, 16.0, 14.0, 14.0, 16.0]
-    headers = ["Date", "Type", "Ref No", "Debit", "Credit", "Balance"]
-    pdf.set_font("Helvetica", "B", 6.5)
+    col_widths = [14.0, 11.0, 12.0, 14.0, 12.5, 12.5, 13.0]
+    headers = ["Date", "Type", "Ref No", "Remark", "Debit", "Credit", "Balance"]
+    pdf.set_font("Helvetica", "B", 6.0)
     for w, h in zip(col_widths, headers):
         align = "R" if h in ("Debit", "Credit", "Balance") else "L"
         pdf.cell(w, 4.5, h, border=1, align=align)
     pdf.ln()
 
-    pdf.set_font("Helvetica", "", 6.5)
+    pdf.set_font("Helvetica", "", 6.0)
     for r in data["rows"]:
         pdf.cell(col_widths[0], 4.2, r["date"], border=1, align="L")
-        pdf.cell(col_widths[1], 4.2, r["type"][:8], border=1, align="L")
-        pdf.cell(col_widths[2], 4.2, r["ref_no"][:12], border=1, align="L")
-        pdf.cell(col_widths[3], 4.2, r["debit"], border=1, align="R")
-        pdf.cell(col_widths[4], 4.2, r["credit"], border=1, align="R")
-        pdf.cell(col_widths[5], 4.2, r["running_balance"], border=1, align="R")
+        pdf.cell(col_widths[1], 4.2, r["type"][:7], border=1, align="L")
+        pdf.cell(col_widths[2], 4.2, r["ref_no"][:10], border=1, align="L")
+        pdf.cell(col_widths[3], 4.2, (r.get("remark") or "")[:12], border=1, align="L")
+        pdf.cell(col_widths[4], 4.2, r["debit"], border=1, align="R")
+        pdf.cell(col_widths[5], 4.2, r["credit"], border=1, align="R")
+        pdf.cell(col_widths[6], 4.2, r["running_balance"], border=1, align="R")
         pdf.ln()
 
-    pdf.set_font("Helvetica", "B", 7)
-    pdf.cell(col_widths[0] + col_widths[1] + col_widths[2], 4.8, "Closing Balance", border=1, align="R")
-    pdf.cell(col_widths[3], 4.8, data["total_debit"], border=1, align="R")
-    pdf.cell(col_widths[4], 4.8, data["total_credit"], border=1, align="R")
-    pdf.cell(col_widths[5], 4.8, data["closing_balance"], border=1, align="R")
+    pdf.set_font("Helvetica", "B", 6.5)
+    pdf.cell(col_widths[0] + col_widths[1] + col_widths[2] + col_widths[3], 4.8, "Closing Balance", border=1, align="R")
+    pdf.cell(col_widths[4], 4.8, data["total_debit"], border=1, align="R")
+    pdf.cell(col_widths[5], 4.8, data["total_credit"], border=1, align="R")
+    pdf.cell(col_widths[6], 4.8, data["closing_balance"], border=1, align="R")
     pdf.ln()
 
     pdf.output(str(output_path))

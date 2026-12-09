@@ -86,6 +86,10 @@ def _ensure_columns() -> None:
             ("party_city", "VARCHAR(120) NOT NULL DEFAULT ''"),
             ("party_state", "VARCHAR(120) NOT NULL DEFAULT ''"),
             ("adj_amount", "NUMERIC(14, 2) NOT NULL DEFAULT 0.00"),
+            ("remark", "VARCHAR(255) DEFAULT ''"),
+        ],
+        "purchases": [
+            ("remark", "VARCHAR(255) DEFAULT ''"),
         ],
     }
     inspector = inspect(engine)

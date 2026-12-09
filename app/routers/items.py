@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from flask import Blueprint, jsonify, request
-from sqlalchemy import or_
+from sqlalchemy import func, or_
 from sqlalchemy.exc import IntegrityError
 
 from app.models import Item
@@ -47,6 +47,13 @@ def create_item():
     db = get_db_session()
     payload = validate_body(ItemCreate)
     data = payload.model_dump()
+    existing_name = (
+        db.query(Item)
+        .filter(func.lower(Item.item_name) == data["item_name"].strip().lower())
+        .first()
+    )
+    if existing_name:
+        raise ApiError(409, f"Item '{data['item_name']}' already exists")
     if not data.get("item_code"):
         last_item = db.query(Item).order_by(Item.id.desc()).first()
         next_num = (last_item.id + 1) if last_item else 1
@@ -70,6 +77,13 @@ def update_item(item_id: int):
         raise ApiError(404, "Item not found")
     payload = validate_body(ItemUpdate)
     data = payload.model_dump()
+    existing_name = (
+        db.query(Item)
+        .filter(func.lower(Item.item_name) == data["item_name"].strip().lower(), Item.id != item_id)
+        .first()
+    )
+    if existing_name:
+        raise ApiError(409, f"Item '{data['item_name']}' already exists")
     if not data.get("item_code"):
         data["item_code"] = item.item_code
     for field, value in data.items():

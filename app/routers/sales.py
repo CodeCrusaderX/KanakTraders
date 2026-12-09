@@ -10,7 +10,7 @@ from sqlalchemy import or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import joinedload
 
-from app.models import Party, Sale, SaleItem
+from app.models import Item, Party, Sale, SaleItem
 from app.routers._helpers import ApiError, get_db_session, validate_body
 from app.schemas import SaleCreate, SaleOut, SaleUpdate
 from app.services.pdf_service import generate_report_pdf, generate_sale_pdf
@@ -143,13 +143,23 @@ def get_sale(sale_id: int):
     return jsonify(SaleOut.model_validate(sale).model_dump(mode="json"))
 
 
+def _validate_party_and_items(db, payload: SaleCreate | SaleUpdate) -> Party:
+    party = db.query(Party).filter(Party.id == payload.party_id).first()
+    if not party:
+        name = (payload.party_name or "").strip() or str(payload.party_id)
+        raise ApiError(400, f"No party found like '{name}'")
+    for line in payload.items:
+        item = db.query(Item).filter(Item.id == line.item_id).first() if line.item_id else None
+        if not item:
+            raise ApiError(400, f"No item found like '{line.item_name.strip()}'")
+    return party
+
+
 @bp.post("")
 def create_sale():
     db = get_db_session()
     payload = validate_body(SaleCreate)
-    party = db.query(Party).filter(Party.id == payload.party_id).first()
-    if not party:
-        raise ApiError(404, "Selected party not found")
+    _validate_party_and_items(db, payload)
 
     bill_no = (payload.bill_no or "").strip() or next_sequential_no(db, Sale, "bill_no")
     total_qty, sub_total, net_total, line_models = _compute_totals(payload)
@@ -165,6 +175,7 @@ def create_sale():
         party_gstin=payload.party_gstin.strip(),
         payment_mode=payload.payment_mode.strip(),
         remarks=payload.remarks.strip(),
+        remark=(payload.remark or "").strip(),
         total_qty=total_qty,
         sub_total=sub_total,
         adj_amount=payload.adj_amount,
@@ -192,6 +203,7 @@ def update_sale(sale_id: int):
         raise ApiError(404, "Sale bill not found")
 
     payload = validate_body(SaleUpdate)
+    _validate_party_and_items(db, payload)
     total_qty, sub_total, net_total, line_models = _compute_totals(payload)
     sale.bill_no = payload.bill_no.strip()
     sale.bill_date = payload.bill_date
@@ -204,6 +216,7 @@ def update_sale(sale_id: int):
     sale.party_gstin = payload.party_gstin.strip()
     sale.payment_mode = payload.payment_mode.strip()
     sale.remarks = payload.remarks.strip()
+    sale.remark = (payload.remark or "").strip()
     sale.total_qty = total_qty
     sale.sub_total = sub_total
     sale.adj_amount = payload.adj_amount
