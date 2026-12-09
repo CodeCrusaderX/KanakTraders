@@ -49,9 +49,7 @@ def _compute_totals(payload: PurchaseCreate | PurchaseUpdate) -> tuple[Decimal, 
 @bp.get("/next-bill-no")
 def get_next_bill_no():
     db = get_db_session()
-    last_row = db.query(Purchase).order_by(Purchase.id.desc()).first()
-    next_num = (last_row.id + 1) if last_row else 1
-    return jsonify({"next_bill_no": f"PUR-{next_num:04d}"})
+    return jsonify({"next_bill_no": next_sequential_no(db, Purchase, "bill_no")})
 
 
 @bp.get("")
