@@ -145,8 +145,12 @@
               <input type="text" id="party-mobile" />
             </div>
             <div class="form-row">
-              <label for="party-opening-balance">Opening Balance</label>
-              <input type="text" id="party-opening-balance" class="num-2dec" />
+              <label for="party-opening-debit">Opening Debit</label>
+              <input type="text" id="party-opening-debit" class="num-2dec" />
+            </div>
+            <div class="form-row">
+              <label for="party-opening-credit">Opening Credit</label>
+              <input type="text" id="party-opening-credit" class="num-2dec" />
             </div>
             <div class="form-row">
               <label for="party-remark">Remark</label>
@@ -601,13 +605,13 @@
         <table>
           <thead>
             <tr>
+              <th>Ref No</th>
               <th>Date</th>
               <th>Type</th>
-              <th>Ref / Bill No.</th>
               <th>Remark</th>
               <th class="num">Debit</th>
               <th class="num">Credit</th>
-              <th class="num">Running Balance</th>
+              <th class="num">Balance</th>
             </tr>
           </thead>
           <tbody id="ps-tbody"></tbody>

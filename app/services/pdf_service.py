@@ -295,26 +295,26 @@ def generate_party_statement_pdf(data: dict) -> Path:
     pdf.cell(USABLE_W, 4.5, f"Opening Balance: {data['opening_balance']}", new_x="LMARGIN", new_y="NEXT")
     pdf.ln(1)
 
-    col_widths = [14.0, 11.0, 12.0, 14.0, 12.5, 12.5, 13.0]
-    headers = ["Date", "Type", "Ref No", "Remark", "Debit", "Credit", "Balance"]
-    pdf.set_font("Helvetica", "B", 6.0)
+    col_widths = [11.0, 12.0, 9.5, 11.5, 14.5, 14.5, 16.0]
+    headers = ["Ref No", "Date", "Type", "Remark", "Debit", "Credit", "Balance"]
+    pdf.set_font("Helvetica", "B", 5.5)
     for w, h in zip(col_widths, headers):
         align = "R" if h in ("Debit", "Credit", "Balance") else "L"
         pdf.cell(w, 4.5, h, border=1, align=align)
     pdf.ln()
 
-    pdf.set_font("Helvetica", "", 6.0)
+    pdf.set_font("Helvetica", "", 5.5)
     for r in data["rows"]:
-        pdf.cell(col_widths[0], 4.2, r["date"], border=1, align="L")
-        pdf.cell(col_widths[1], 4.2, r["type"][:7], border=1, align="L")
-        pdf.cell(col_widths[2], 4.2, r["ref_no"][:10], border=1, align="L")
-        pdf.cell(col_widths[3], 4.2, (r.get("remark") or "")[:12], border=1, align="L")
+        pdf.cell(col_widths[0], 4.2, r["ref_no"][:10], border=1, align="L")
+        pdf.cell(col_widths[1], 4.2, r["date"], border=1, align="L")
+        pdf.cell(col_widths[2], 4.2, r["type"][:8], border=1, align="L")
+        pdf.cell(col_widths[3], 4.2, (r.get("remark") or "")[:10], border=1, align="L")
         pdf.cell(col_widths[4], 4.2, r["debit"], border=1, align="R")
         pdf.cell(col_widths[5], 4.2, r["credit"], border=1, align="R")
         pdf.cell(col_widths[6], 4.2, r["running_balance"], border=1, align="R")
         pdf.ln()
 
-    pdf.set_font("Helvetica", "B", 6.5)
+    pdf.set_font("Helvetica", "B", 5.5)
     pdf.cell(col_widths[0] + col_widths[1] + col_widths[2] + col_widths[3], 4.8, "Closing Balance", border=1, align="R")
     pdf.cell(col_widths[4], 4.8, data["total_debit"], border=1, align="R")
     pdf.cell(col_widths[5], 4.8, data["total_credit"], border=1, align="R")

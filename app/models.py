@@ -40,6 +40,8 @@ class Party(Base):
     city_state: Mapped[str] = mapped_column(String(120), nullable=False, default="")
     mobile: Mapped[str] = mapped_column(String(20), nullable=False, default="")
     gstin: Mapped[str] = mapped_column(String(20), nullable=False, default="")
+    opening_debit: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False, default=Decimal("0.00"))
+    opening_credit: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False, default=Decimal("0.00"))
     opening_balance: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
     party_type: Mapped[str] = mapped_column(String(32), nullable=False, default="Customer")
     remark: Mapped[str] = mapped_column(String(255), nullable=False, default="")

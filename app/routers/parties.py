@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from decimal import Decimal
 from flask import Blueprint, jsonify, request
 from sqlalchemy import func, or_
 from sqlalchemy.exc import IntegrityError
@@ -51,11 +52,29 @@ def get_party(party_id: int):
     return jsonify(PartyOut.model_validate(party).model_dump(mode="json"))
 
 
+def _sync_opening_fields(data: dict) -> None:
+    """Keep opening_balance synced with opening_debit - opening_credit."""
+    debit = Decimal(str(data.get("opening_debit") or 0))
+    credit = Decimal(str(data.get("opening_credit") or 0))
+    legacy_bal = Decimal(str(data.get("opening_balance") or 0))
+    if debit == 0 and credit == 0 and legacy_bal != 0:
+        if legacy_bal >= 0:
+            debit = legacy_bal
+            credit = Decimal("0.00")
+        else:
+            debit = Decimal("0.00")
+            credit = abs(legacy_bal)
+    data["opening_debit"] = debit
+    data["opening_credit"] = credit
+    data["opening_balance"] = debit - credit
+
+
 @bp.post("")
 def create_party():
     db = get_db_session()
     payload = validate_body(PartyCreate)
     data = payload.model_dump()
+    _sync_opening_fields(data)
     existing_name = (
         db.query(Party)
         .filter(func.lower(Party.party_name) == data["party_name"].strip().lower())
@@ -86,6 +105,7 @@ def update_party(party_id: int):
         raise ApiError(404, "Party not found")
     payload = validate_body(PartyUpdate)
     data = payload.model_dump()
+    _sync_opening_fields(data)
     existing_name = (
         db.query(Party)
         .filter(func.lower(Party.party_name) == data["party_name"].strip().lower(), Party.id != party_id)
@@ -128,7 +148,7 @@ def get_party_balance(party_id: int):
     if not party:
         raise ApiError(404, "Party not found")
 
-    opening = float(party.opening_balance or 0)
+    opening = float(party.opening_debit or 0) - float(party.opening_credit or 0)
     sales_total = float(db.query(func.coalesce(func.sum(Sale.net_total), 0)).filter(Sale.party_id == party_id).scalar() or 0)
     receipts_total = float(db.query(func.coalesce(func.sum(Receipt.amount), 0)).filter(Receipt.party_id == party_id).scalar() or 0)
     purchases_total = float(db.query(func.coalesce(func.sum(Purchase.net_total), 0)).filter(Purchase.party_id == party_id).scalar() or 0)

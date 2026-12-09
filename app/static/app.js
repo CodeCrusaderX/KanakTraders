@@ -264,7 +264,8 @@ function clearPartyForm() {
   $("party-city").value = "";
   $("party-state").value = "";
   $("party-mobile").value = "";
-  $("party-opening-balance").value = "";
+  $("party-opening-debit").value = "";
+  $("party-opening-credit").value = "";
   $("party-remark").value = "";
 }
 
@@ -276,7 +277,8 @@ function fillPartyForm(p) {
   $("party-city").value = p.city || "";
   $("party-state").value = p.state || "";
   $("party-mobile").value = p.mobile || "";
-  $("party-opening-balance").value = fmt2(p.opening_balance);
+  $("party-opening-debit").value = fmt2(p.opening_debit);
+  $("party-opening-credit").value = fmt2(p.opening_credit);
   $("party-remark").value = p.remark || "";
 }
 
@@ -288,7 +290,8 @@ function getPartyPayload() {
     city: $("party-city").value.trim(),
     state: $("party-state").value.trim(),
     mobile: $("party-mobile").value.trim(),
-    opening_balance: numVal("party-opening-balance"),
+    opening_debit: numVal("party-opening-debit"),
+    opening_credit: numVal("party-opening-credit"),
     remark: $("party-remark").value.trim(),
   };
 }
@@ -1510,9 +1513,9 @@ async function loadPartyStatement() {
     tbody.innerHTML = data.rows
       .map(
         (r) => `<tr>
+          <td>${r.ref_no}</td>
           <td>${r.date}</td>
           <td>${r.type}</td>
-          <td>${r.ref_no}</td>
           <td>${r.remark || ""}</td>
           <td class="num">${r.debit}</td>
           <td class="num">${r.credit}</td>

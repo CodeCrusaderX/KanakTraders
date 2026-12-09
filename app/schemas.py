@@ -58,6 +58,8 @@ class PartyBase(BaseModel):
     city_state: str = Field(default="", max_length=120)
     mobile: str = Field(default="", max_length=20)
     gstin: str = Field(default="", max_length=20)
+    opening_debit: Decimal = Field(default=Decimal("0.00"))
+    opening_credit: Decimal = Field(default=Decimal("0.00"))
     opening_balance: Decimal = Field(default=Decimal("0.00"))
     party_type: str = Field(default="Customer", min_length=1, max_length=32)
     remark: str = Field(default="", max_length=255)

@@ -44,7 +44,7 @@ def _build_party_statement_data(
     if not party:
         raise ApiError(404, "Party not found")
 
-    opening = Decimal(party.opening_balance or 0)
+    opening = Decimal(party.opening_debit or 0) - Decimal(party.opening_credit or 0)
     txns: list[tuple[date, int, int, str, str, Decimal, Decimal, str]] = []
 
     for s in db.query(Sale).filter(Sale.party_id == party_id).all():
@@ -121,7 +121,7 @@ def _build_all_party_balances_data() -> dict[str, Any]:
     grand_total = Decimal("0.00")
     s_no = 1
     for p in parties:
-        op = Decimal(p.opening_balance or 0)
+        op = Decimal(p.opening_debit or 0) - Decimal(p.opening_credit or 0)
         tot_sale = Decimal(sale_totals.get(p.id, 0) or 0)
         tot_rec = Decimal(receipt_totals.get(p.id, 0) or 0)
         tot_pur = Decimal(purchase_totals.get(p.id, 0) or 0)

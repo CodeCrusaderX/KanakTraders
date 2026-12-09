@@ -80,6 +80,8 @@ def _ensure_columns() -> None:
             ("address2", "VARCHAR(255) NOT NULL DEFAULT ''"),
             ("city", "VARCHAR(120) NOT NULL DEFAULT ''"),
             ("state", "VARCHAR(120) NOT NULL DEFAULT ''"),
+            ("opening_debit", "NUMERIC(12, 2) NOT NULL DEFAULT 0.00"),
+            ("opening_credit", "NUMERIC(12, 2) NOT NULL DEFAULT 0.00"),
             ("remark", "VARCHAR(255) NOT NULL DEFAULT ''"),
         ],
         "sales": [
