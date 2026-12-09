@@ -379,6 +379,40 @@ tbody tr.clickable:hover {
   border-radius: 4px;
 }
 
+.modal-card.modal-compact {
+  width: 380px;
+  padding: 16px 18px;
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.print-checklist-options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 6px 0 4px;
+}
+
+.print-checklist-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.print-checklist-option input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  cursor: pointer;
+}
+
 .toast {
   position: fixed;
   bottom: 16px;

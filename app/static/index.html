@@ -720,6 +720,33 @@
     </div>
   </div>
 
+  <!-- Add Another Item Modal -->
+  <div id="add-item-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="add-item-modal-title">
+    <div class="modal-card modal-compact">
+      <div class="modal-header">
+        <strong id="add-item-modal-title">Do you want to add another item?</strong>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn-action btn-primary" id="add-item-yes">Yes</button>
+        <button type="button" class="btn-action" id="add-item-no">No</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Print Checklist Modal -->
+  <div id="print-checklist-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="print-checklist-title">
+    <div class="modal-card modal-compact">
+      <div class="modal-header">
+        <strong id="print-checklist-title">Do you want to print?</strong>
+      </div>
+      <div id="print-checklist-options" class="print-checklist-options"></div>
+      <div class="modal-actions">
+        <button type="button" class="btn-action btn-primary" id="print-checklist-ok">OK</button>
+        <button type="button" class="btn-action" id="print-checklist-cancel">Cancel</button>
+      </div>
+    </div>
+  </div>
+
   <div id="toast" class="toast"></div>
   <script src="/static/app.js"></script>
 </body>

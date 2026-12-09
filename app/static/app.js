@@ -388,6 +388,7 @@ function addTxRow(tbodyId, recalcFn, rowData = null) {
 
   tbody.appendChild(tr);
   renumberRows(tbodyId);
+  return tr;
 }
 
 function renumberRows(tbodyId) {
@@ -440,7 +441,10 @@ function bindPartyLookup(inputId, idField, addrId, cityId, stateId, mobId) {
 // 3. SALE FORM
 bindPartyLookup("sale-party-input", "sale-party-id", "sale-party-address", "sale-party-city", "sale-party-state", "sale-party-mobile");
 $("sale-adj").addEventListener("input", () => recalcTx("sale-items-body", "sale-sub-total", "sale-adj", "sale-net-total"));
-$("sale-add-item").addEventListener("click", () => addTxRow("sale-items-body", () => recalcTx("sale-items-body", "sale-sub-total", "sale-adj", "sale-net-total")));
+$("sale-add-item").addEventListener("click", () => {
+  const tr = addTxRow("sale-items-body", () => recalcTx("sale-items-body", "sale-sub-total", "sale-adj", "sale-net-total"));
+  tr.querySelector(".row-item")?.focus();
+});
 
 function clearSaleForm() {
   $("sale-id").value = "";
@@ -505,6 +509,17 @@ $("sale-save").addEventListener("click", async () => {
     state.lastSavedSaleId = saved.id;
     fillSaleForm(saved);
     showToast("Sale saved");
+    openPrintChecklistModal({
+      title: "Do you want to print D.Challan or Rate Bill?",
+      options: [
+        { id: "print-opt-dchallan", label: "D.Challan", url: `/api/sales/${saved.id}/pdf/d_challan`, checked: true },
+        { id: "print-opt-ratebill", label: "Rate Bill", url: `/api/sales/${saved.id}/pdf/rate_bill`, checked: true },
+      ],
+      onOk: async () => {
+        await newSaleForm();
+        $("sale-party-input")?.focus();
+      },
+    });
   } catch (e) { showToast(e.message); }
 });
 $("sale-update").addEventListener("click", async () => {
@@ -619,7 +634,10 @@ $("sr-clear").addEventListener("click", () => {
 // 5. PURCHASE FORM
 bindPartyLookup("pur-party-input", "pur-party-id", "pur-party-address", "pur-party-city", "pur-party-state", "pur-party-mobile");
 $("pur-adj").addEventListener("input", () => recalcTx("pur-items-body", "pur-sub-total", "pur-adj", "pur-net-total"));
-$("pur-add-item").addEventListener("click", () => addTxRow("pur-items-body", () => recalcTx("pur-items-body", "pur-sub-total", "pur-adj", "pur-net-total")));
+$("pur-add-item").addEventListener("click", () => {
+  const tr = addTxRow("pur-items-body", () => recalcTx("pur-items-body", "pur-sub-total", "pur-adj", "pur-net-total"));
+  tr.querySelector(".row-item")?.focus();
+});
 
 function clearPurchaseForm() {
   $("pur-id").value = "";
@@ -683,6 +701,16 @@ $("pur-save").addEventListener("click", async () => {
     const saved = await api("/api/purchases", { method: "POST", body: JSON.stringify(getPurchasePayload()) });
     fillPurchaseForm(saved);
     showToast("Purchase saved");
+    openPrintChecklistModal({
+      title: "Do you want to print Purchase Bill?",
+      options: [
+        { id: "print-opt-purchase", label: "Purchase Bill", url: `/api/purchases/${saved.id}/pdf`, checked: true },
+      ],
+      onOk: async () => {
+        await newPurchaseForm();
+        $("pur-party-input")?.focus();
+      },
+    });
   } catch (e) { showToast(e.message); }
 });
 $("pur-update").addEventListener("click", async () => {
@@ -975,10 +1003,96 @@ function todayLocalISO() {
   if (el && !el.value) el.value = todayLocalISO();
 });
 
+let addItemModalHandlers = null;
+function openAddItemModal(onYes, onNo) {
+  const modal = $("add-item-modal");
+  if (!modal) return;
+  addItemModalHandlers = { onYes, onNo };
+  modal.classList.add("open");
+  $("add-item-yes")?.focus();
+}
+
+function closeAddItemModal(confirmed) {
+  const modal = $("add-item-modal");
+  if (!modal || !modal.classList.contains("open")) return;
+  modal.classList.remove("open");
+  const handlers = addItemModalHandlers;
+  addItemModalHandlers = null;
+  if (confirmed) handlers?.onYes?.();
+  else handlers?.onNo?.();
+}
+
+$("add-item-yes")?.addEventListener("click", () => closeAddItemModal(true));
+$("add-item-no")?.addEventListener("click", () => closeAddItemModal(false));
+
+let printChecklistState = null;
+function openPrintChecklistModal({ title, options, onOk }) {
+  const modal = $("print-checklist-modal");
+  if (!modal) return;
+  $("print-checklist-title").textContent = title;
+  const container = $("print-checklist-options");
+  container.innerHTML = "";
+  options.forEach((opt) => {
+    const label = document.createElement("label");
+    label.className = "print-checklist-option";
+    const cb = document.createElement("input");
+    cb.type = "checkbox";
+    cb.id = opt.id;
+    cb.checked = opt.checked !== false;
+    label.appendChild(cb);
+    label.appendChild(document.createTextNode(opt.label));
+    container.appendChild(label);
+  });
+  printChecklistState = { options, onOk };
+  modal.classList.add("open");
+  $("print-checklist-ok")?.focus();
+}
+
+function closePrintChecklistModal(confirmed) {
+  const modal = $("print-checklist-modal");
+  if (!modal || !modal.classList.contains("open")) return;
+  modal.classList.remove("open");
+  const stateCopy = printChecklistState;
+  printChecklistState = null;
+  if (confirmed && stateCopy) {
+    stateCopy.options.forEach((opt) => {
+      const cb = $(opt.id);
+      if (cb && cb.checked && opt.url) {
+        window.open(opt.url, "_blank");
+      }
+    });
+    stateCopy.onOk?.();
+  }
+}
+
+$("print-checklist-ok")?.addEventListener("click", () => closePrintChecklistModal(true));
+$("print-checklist-cancel")?.addEventListener("click", () => closePrintChecklistModal(false));
+
 document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") {
+    if ($("add-item-modal")?.classList.contains("open")) {
+      e.preventDefault();
+      closeAddItemModal(false);
+      return;
+    }
+    if ($("print-checklist-modal")?.classList.contains("open")) {
+      e.preventDefault();
+      closePrintChecklistModal(false);
+      return;
+    }
+  }
   if (e.key !== "Enter") return;
   const el = e.target;
   if (!el) return;
+  if ($("print-checklist-modal")?.classList.contains("open")) {
+    e.preventDefault();
+    if (el.id === "print-checklist-cancel") {
+      closePrintChecklistModal(false);
+    } else {
+      closePrintChecklistModal(true);
+    }
+    return;
+  }
   if (el.matches("button")) {
     e.preventDefault();
     el.click();
@@ -988,6 +1102,42 @@ document.addEventListener("keydown", (e) => {
   if (el.matches("[type='button'], [type='submit']")) return;
   const panel = el.closest(".view-panel");
   if (!panel) return;
+  if (panel.id === "view-sale" || panel.id === "view-purchase") {
+    const isSale = panel.id === "view-sale";
+    const partyId = isSale ? "sale-party-input" : "pur-party-input";
+    const addBtnId = isSale ? "sale-add-item" : "pur-add-item";
+    const adjId = isSale ? "sale-adj" : "pur-adj";
+    const saveId = isSale ? "sale-save" : "pur-save";
+
+    if (el.id === partyId) {
+      e.preventDefault();
+      $(addBtnId)?.focus();
+      return;
+    }
+    if (el.classList.contains("row-item")) {
+      e.preventDefault();
+      el.closest("tr")?.querySelector(".row-qty")?.focus();
+      return;
+    }
+    if (el.classList.contains("row-qty")) {
+      e.preventDefault();
+      el.closest("tr")?.querySelector(".row-rate")?.focus();
+      return;
+    }
+    if (el.classList.contains("row-rate")) {
+      e.preventDefault();
+      openAddItemModal(
+        () => $(addBtnId)?.click(),
+        () => $(adjId)?.focus()
+      );
+      return;
+    }
+    if (el.id === adjId) {
+      e.preventDefault();
+      $(saveId)?.focus();
+      return;
+    }
+  }
   const fields = Array.from(panel.querySelectorAll("input, select, textarea")).filter(
     (f) => !f.disabled && f.type !== "hidden" && f.offsetParent !== null
   );
