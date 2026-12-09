@@ -21,9 +21,7 @@ bp = Blueprint("payments", __name__, url_prefix="/api/payments")
 @bp.get("/next-no")
 def get_next_payment_no():
     db = get_db_session()
-    last_row = db.query(Payment).order_by(Payment.id.desc()).first()
-    next_num = (last_row.id + 1) if last_row else 1
-    return jsonify({"next_no": f"PAY-{next_num:04d}"})
+    return jsonify({"next_no": next_sequential_no(db, Payment, "payment_no")})
 
 
 @bp.get("")

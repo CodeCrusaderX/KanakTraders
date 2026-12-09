@@ -341,6 +341,118 @@ $("party-search").addEventListener("click", () => {
   );
 });
 
+// Custom Searchable Dropdown (for 1000+ Items & 100+ Parties)
+const _acState = {
+  el: null,
+  activeInput: null,
+  matches: [],
+  activeIndex: -1,
+  onSelect: null,
+};
+
+function _getAcDropdown() {
+  if (!_acState.el) {
+    const div = document.createElement("div");
+    div.id = "autocomplete-dropdown";
+    div.className = "autocomplete-dropdown";
+    document.body.appendChild(div);
+    _acState.el = div;
+  }
+  return _acState.el;
+}
+
+function _closeAcDropdown() {
+  const dd = _acState.el;
+  if (dd) dd.classList.remove("open");
+  _acState.activeInput = null;
+  _acState.matches = [];
+  _acState.activeIndex = -1;
+  _acState.onSelect = null;
+}
+
+function attachSearchableDropdown(inputEl, getOptionsFn, onSelectFn) {
+  if (!inputEl || inputEl.dataset.acBound) return;
+  inputEl.dataset.acBound = "1";
+  inputEl.removeAttribute("list");
+
+  function render() {
+    const dd = _getAcDropdown();
+    const q = inputEl.value.trim().toLowerCase();
+    const all = getOptionsFn();
+    const filtered = (q ? all.filter((o) => o.label.toLowerCase().includes(q)) : all).slice(0, 50);
+    _acState.activeInput = inputEl;
+    _acState.matches = filtered;
+    _acState.activeIndex = -1;
+    _acState.onSelect = onSelectFn;
+
+    if (!filtered.length) {
+      dd.classList.remove("open");
+      return;
+    }
+
+    dd.innerHTML = "";
+    filtered.forEach((opt, idx) => {
+      const item = document.createElement("div");
+      item.className = "autocomplete-item";
+      item.textContent = opt.label;
+      item.addEventListener("mousedown", (e) => {
+        e.preventDefault();
+        selectOption(opt);
+      });
+      dd.appendChild(item);
+    });
+
+    const rect = inputEl.getBoundingClientRect();
+    dd.style.top = `${rect.bottom + 2}px`;
+    dd.style.left = `${rect.left}px`;
+    dd.style.minWidth = `${Math.max(rect.width, 220)}px`;
+    dd.classList.add("open");
+  }
+
+  function selectOption(opt) {
+    inputEl.value = opt.label;
+    if (onSelectFn) onSelectFn(opt.data);
+    _closeAcDropdown();
+    inputEl.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+
+  function setActive(idx) {
+    const dd = _getAcDropdown();
+    const items = dd.querySelectorAll(".autocomplete-item");
+    if (!items.length) return;
+    _acState.activeIndex = Math.max(0, Math.min(idx, items.length - 1));
+    items.forEach((el, i) => el.classList.toggle("active", i === _acState.activeIndex));
+    items[_acState.activeIndex]?.scrollIntoView({ block: "nearest" });
+  }
+
+  inputEl.addEventListener("focus", render);
+  inputEl.addEventListener("input", render);
+  inputEl.addEventListener("blur", () => {
+    setTimeout(() => {
+      if (_acState.activeInput === inputEl) _closeAcDropdown();
+    }, 100);
+  });
+  inputEl.addEventListener("keydown", (e) => {
+    const dd = _acState.el;
+    const isOpen = dd && dd.classList.contains("open") && _acState.activeInput === inputEl;
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      if (!isOpen) render();
+      setActive(_acState.activeIndex + 1);
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      if (isOpen) setActive(_acState.activeIndex - 1);
+    } else if (e.key === "Enter" && isOpen && _acState.activeIndex >= 0 && _acState.matches[_acState.activeIndex]) {
+      e.preventDefault();
+      e.stopPropagation();
+      selectOption(_acState.matches[_acState.activeIndex]);
+    } else if (e.key === "Escape" && isOpen) {
+      e.preventDefault();
+      _closeAcDropdown();
+    }
+  });
+}
+
 // Shared Line Item Helper for Sale & Purchase
 function addTxRow(tbodyId, recalcFn, rowData = null) {
   const tbody = $(tbodyId);
@@ -358,6 +470,13 @@ function addTxRow(tbodyId, recalcFn, rowData = null) {
   `;
   const itemInput = tr.querySelector(".row-item");
   const itemIdInput = tr.querySelector(".row-item-id");
+  attachSearchableDropdown(
+    itemInput,
+    () => state.items.map((i) => ({ label: i.item_name, data: i })),
+    (it) => {
+      itemIdInput.value = it.id;
+    }
+  );
   const qtyInput = tr.querySelector(".row-qty");
   const rateInput = tr.querySelector(".row-rate");
   const amtInput = tr.querySelector(".row-amount");
@@ -426,7 +545,19 @@ function collectTxItems(tbodyId) {
 }
 
 function bindPartyLookup(inputId, idField, addrId, cityId, stateId, mobId) {
-  $(inputId).addEventListener("change", () => {
+  const inputEl = $(inputId);
+  attachSearchableDropdown(
+    inputEl,
+    () => state.parties.map((p) => ({ label: p.party_name, data: p })),
+    (found) => {
+      $(idField).value = found.id;
+      if (addrId) $(addrId).value = [found.address, found.address2].filter(Boolean).join(", ");
+      if (cityId) $(cityId).value = found.city || "";
+      if (stateId) $(stateId).value = found.state || "";
+      if (mobId) $(mobId).value = found.mobile || "";
+    }
+  );
+  inputEl.addEventListener("change", () => {
     const found = state.parties.find((p) => p.party_name.toLowerCase() === $(inputId).value.trim().toLowerCase());
     if (found) {
       $(idField).value = found.id;
@@ -1145,11 +1276,25 @@ document.addEventListener("keydown", (e) => {
 
     if (el.id === partyId) {
       e.preventDefault();
+      const val = el.value.trim();
+      const match = state.parties.find((p) => p.party_name.toLowerCase() === val.toLowerCase());
+      if (!match) {
+        showToast(`No party found like '${val}'`);
+        el.focus();
+        return;
+      }
       $(addBtnId)?.focus();
       return;
     }
     if (el.classList.contains("row-item")) {
       e.preventDefault();
+      const val = el.value.trim();
+      const match = state.items.find((it) => it.item_name.toLowerCase() === val.toLowerCase());
+      if (!match) {
+        showToast(`No item found like '${val}'`);
+        el.focus();
+        return;
+      }
       el.closest("tr")?.querySelector(".row-qty")?.focus();
       return;
     }
@@ -1527,6 +1672,14 @@ async function loadNextBillNumbers() {
     const p = await api("/api/purchases/next-bill-no");
     if ($("pur-bill-no") && !$("pur-id")?.value) $("pur-bill-no").value = p.next_bill_no;
   } catch {}
+  try {
+    const r = await api("/api/receipts/next-no");
+    if ($("rec-no") && !$("rec-id")?.value) $("rec-no").value = r.next_no;
+  } catch {}
+  try {
+    const pay = await api("/api/payments/next-no");
+    if ($("pay-no") && !$("pay-id")?.value) $("pay-no").value = pay.next_no;
+  } catch {}
 }
 
 $("sale-save")?.addEventListener("click", () => setTimeout(loadNextBillNumbers, 200));
@@ -1535,7 +1688,17 @@ $("sale-new")?.addEventListener("click", () => setTimeout(loadNextBillNumbers, 5
 $("pur-save")?.addEventListener("click", () => setTimeout(loadNextBillNumbers, 200));
 $("pur-clear")?.addEventListener("click", () => setTimeout(loadNextBillNumbers, 50));
 $("pur-new")?.addEventListener("click", () => setTimeout(loadNextBillNumbers, 50));
-document.addEventListener("DOMContentLoaded", loadNextBillNumbers);
+$("rec-save")?.addEventListener("click", () => setTimeout(loadNextBillNumbers, 200));
+$("rec-clear")?.addEventListener("click", () => setTimeout(loadNextBillNumbers, 50));
+$("rec-new")?.addEventListener("click", () => setTimeout(loadNextBillNumbers, 50));
+$("pay-save")?.addEventListener("click", () => setTimeout(loadNextBillNumbers, 200));
+$("pay-clear")?.addEventListener("click", () => setTimeout(loadNextBillNumbers, 50));
+$("pay-new")?.addEventListener("click", () => setTimeout(loadNextBillNumbers, 50));
+document.addEventListener("DOMContentLoaded", () => {
+  loadNextBillNumbers();
+  attachSearchableDropdown($("ps-party-input"), () => state.parties.map((p) => ({ label: p.party_name, data: p })));
+  attachSearchableDropdown($("is-item-input"), () => state.items.map((i) => ({ label: i.item_name, data: i })));
+});
 
 function attachBillNoLookup(inputId, idFieldId, apiPath, fillFn) {
   const input = $(inputId);

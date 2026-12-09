@@ -763,3 +763,38 @@ tbody tr.clickable:hover {
   font-weight: 600;
   color: #1e293b;
 }
+
+/* Custom Searchable Dropdown */
+.autocomplete-dropdown {
+  position: fixed;
+  z-index: 2000;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.14);
+  max-height: 220px;
+  overflow-y: auto;
+  display: none;
+}
+.autocomplete-dropdown.open {
+  display: block;
+}
+.autocomplete-item {
+  padding: 6px 10px;
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--text);
+  border-bottom: 1px solid #f1f5f9;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.autocomplete-item:last-child {
+  border-bottom: none;
+}
+.autocomplete-item.active,
+.autocomplete-item:hover {
+  background: #eff6ff;
+  color: var(--primary);
+  font-weight: 500;
+}

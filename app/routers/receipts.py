@@ -21,9 +21,7 @@ bp = Blueprint("receipts", __name__, url_prefix="/api/receipts")
 @bp.get("/next-no")
 def get_next_receipt_no():
     db = get_db_session()
-    last_row = db.query(Receipt).order_by(Receipt.id.desc()).first()
-    next_num = (last_row.id + 1) if last_row else 1
-    return jsonify({"next_no": f"REC-{next_num:04d}"})
+    return jsonify({"next_no": next_sequential_no(db, Receipt, "receipt_no")})
 
 
 @bp.get("")
