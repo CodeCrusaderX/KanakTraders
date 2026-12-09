@@ -978,8 +978,14 @@ function todayLocalISO() {
 document.addEventListener("keydown", (e) => {
   if (e.key !== "Enter") return;
   const el = e.target;
-  if (!el || !el.matches("input, select, textarea")) return;
-  if (el.matches("button, [type='button'], [type='submit']")) return;
+  if (!el) return;
+  if (el.matches("button")) {
+    e.preventDefault();
+    el.click();
+    return;
+  }
+  if (!el.matches("input, select, textarea")) return;
+  if (el.matches("[type='button'], [type='submit']")) return;
   const panel = el.closest(".view-panel");
   if (!panel) return;
   const fields = Array.from(panel.querySelectorAll("input, select, textarea")).filter(
@@ -989,6 +995,14 @@ document.addEventListener("keydown", (e) => {
   if (idx !== -1 && idx + 1 < fields.length) {
     e.preventDefault();
     fields[idx + 1].focus();
+  } else if (idx !== -1 && idx === fields.length - 1) {
+    const saveBtn = panel.querySelector(
+      "#item-save, #party-save, #sale-save, #pur-save, #rec-save, #pay-save"
+    );
+    if (saveBtn && !saveBtn.disabled && saveBtn.offsetParent !== null) {
+      e.preventDefault();
+      saveBtn.focus();
+    }
   }
 });
 
@@ -1166,7 +1180,7 @@ $("ps-pdf-btn")?.addEventListener("click", async () => {
 });
 
 // All Party Balance
-async function loadAllPartyBalance() {
+async function loadAllPartyBalance(notify = false) {
   try {
     const data = await api("/api/reports/party-balances");
     const tbody = $("apb-tbody");
@@ -1186,12 +1200,18 @@ async function loadAllPartyBalance() {
         </tr>`
       )
       .join("");
+    if (notify) {
+      tbody.classList.remove("refreshed-flash");
+      void tbody.offsetWidth;
+      tbody.classList.add("refreshed-flash");
+      showToast("Refreshed");
+    }
   } catch (e) {
     showToast(e.message);
   }
 }
 
-$("apb-view-btn")?.addEventListener("click", loadAllPartyBalance);
+$("apb-view-btn")?.addEventListener("click", () => loadAllPartyBalance(true));
 $("apb-pdf-btn")?.addEventListener("click", async () => {
   try {
     const res = await api("/api/reports/party-balances/pdf");
@@ -1254,7 +1274,7 @@ $("is-pdf-btn")?.addEventListener("click", async () => {
 });
 
 // All Item Stock
-async function loadAllItemStock() {
+async function loadAllItemStock(notify = false) {
   try {
     const data = await api("/api/reports/item-stock");
     const tbody = $("ais-tbody");
@@ -1270,12 +1290,18 @@ async function loadAllItemStock() {
         </tr>`
       )
       .join("");
+    if (notify) {
+      tbody.classList.remove("refreshed-flash");
+      void tbody.offsetWidth;
+      tbody.classList.add("refreshed-flash");
+      showToast("Refreshed");
+    }
   } catch (e) {
     showToast(e.message);
   }
 }
 
-$("ais-view-btn")?.addEventListener("click", loadAllItemStock);
+$("ais-view-btn")?.addEventListener("click", () => loadAllItemStock(true));
 $("ais-pdf-btn")?.addEventListener("click", async () => {
   try {
     const res = await api("/api/reports/item-stock/pdf");

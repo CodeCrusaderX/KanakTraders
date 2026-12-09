@@ -8,7 +8,7 @@ from pathlib import Path
 
 from flask import Flask, g, jsonify, request, send_file, send_from_directory, session
 
-from app.db import init_tables
+from app.db import REPORTS_DIR, init_tables
 from app.routers import auth, items, parties, payments, purchases, receipts, reports, sales
 from app.routers._helpers import ApiError
 
@@ -17,7 +17,6 @@ if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
 else:
     STATIC_DIR = Path(__file__).resolve().parent / "static"
 
-REPORTS_DIR = Path(__file__).resolve().parent.parent / "Reports"
 
 app = Flask(
     __name__,
