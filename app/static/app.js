@@ -1,6 +1,7 @@
 "use strict";
 
 const state = {
+  categories: [],
   items: [],
   parties: [],
 };
@@ -138,6 +139,20 @@ $("search-modal-input").addEventListener("input", (e) => renderSearchRows(e.targ
 $("search-modal-close").addEventListener("click", () => $("search-modal").classList.remove("open"));
 
 // Shared Master Data Loaders
+async function loadCategories() {
+  state.categories = await api("/api/categories");
+  const tbody = $("category-list-body");
+  if (!tbody) return;
+  tbody.innerHTML = "";
+  state.categories.forEach((cat, idx) => {
+    const tr = document.createElement("tr");
+    tr.className = "clickable";
+    tr.innerHTML = `<td>${idx + 1}</td><td>${cat.category_name}</td>`;
+    tr.addEventListener("click", () => fillCategoryForm(cat));
+    tbody.appendChild(tr);
+  });
+}
+
 async function loadItems() {
   state.items = await api("/api/items");
   const tbody = $("item-list-body");
@@ -170,9 +185,95 @@ async function loadParties() {
   $("pr-party").innerHTML = opts;
 }
 
+// 0. CATEGORY FORM
+function clearCategoryForm() {
+  $("category-id").value = "";
+  $("category-name").value = "";
+  $("category-remark").value = "";
+}
+
+function fillCategoryForm(cat) {
+  $("category-id").value = cat.id;
+  $("category-name").value = cat.category_name || "";
+  $("category-remark").value = cat.remark || "";
+}
+
+function getCategoryPayload() {
+  return {
+    category_name: $("category-name").value.trim(),
+    remark: $("category-remark").value.trim(),
+  };
+}
+
+$("category-save").addEventListener("click", async () => {
+  try {
+    await api("/api/categories", { method: "POST", body: JSON.stringify(getCategoryPayload()) });
+    await loadCategories();
+    clearCategoryForm();
+    showToast("Category saved");
+  } catch (e) { showToast(e.message); }
+});
+
+$("category-update").addEventListener("click", async () => {
+  const id = $("category-id").value;
+  if (!id) return showToast("Select a category first");
+  try {
+    const updated = await api(`/api/categories/${id}`, { method: "PUT", body: JSON.stringify(getCategoryPayload()) });
+    await loadCategories();
+    fillCategoryForm(updated);
+    showToast("Category updated");
+  } catch (e) { showToast(e.message); }
+});
+
+$("category-delete").addEventListener("click", async () => {
+  const id = $("category-id").value;
+  if (!id) return showToast("Select a category first");
+  if (!confirm("Are you sure you want to delete this category?")) return;
+  try {
+    await api(`/api/categories/${id}`, { method: "DELETE" });
+    await loadCategories();
+    clearCategoryForm();
+    showToast("Category deleted");
+  } catch (e) { showToast(e.message); }
+});
+
+$("category-clear").addEventListener("click", clearCategoryForm);
+$("category-new").addEventListener("click", () => {
+  clearCategoryForm();
+  $("category-name").focus();
+});
+$("category-search").addEventListener("click", () => {
+  openSearchModal(
+    "Search Category",
+    ["SNo.", "Category Name"],
+    async (q) => api(`/api/categories${q ? `?q=${encodeURIComponent(q)}` : ""}`),
+    (cat, idx) => `<td>${idx + 1}</td><td>${cat.category_name}</td>`,
+    fillCategoryForm
+  );
+});
+
 // 1. ITEM FORM
+attachSearchableDropdown(
+  $("item-category-input"),
+  () => state.categories.map((c) => ({ label: c.category_name, data: c })),
+  (found) => {
+    $("item-category-id").value = found.id;
+  }
+);
+$("item-category-input").addEventListener("change", () => {
+  const txt = $("item-category-input").value.trim().toLowerCase();
+  if (!txt) {
+    $("item-category-id").value = "";
+    return;
+  }
+  const found = state.categories.find((c) => c.category_name.toLowerCase() === txt);
+  $("item-category-id").value = found ? found.id : "";
+});
+
 function clearItemForm() {
   $("item-id").value = "";
+  $("item-category-input").value = "";
+  $("item-category-id").value = "";
   $("item-name").value = "";
   $("item-sale-rate").value = "";
   $("item-opening-stock").value = "";
@@ -181,6 +282,8 @@ function clearItemForm() {
 
 function fillItemForm(item) {
   $("item-id").value = item.id;
+  $("item-category-id").value = item.category_id || "";
+  $("item-category-input").value = item.category_name || "";
   $("item-name").value = item.item_name || "";
   $("item-sale-rate").value = fmt2(item.sale_rate);
   $("item-opening-stock").value = fmt2(item.opening_stock);
@@ -188,7 +291,9 @@ function fillItemForm(item) {
 }
 
 function getItemPayload() {
+  const catIdVal = $("item-category-id").value;
   return {
+    category_id: catIdVal ? Number(catIdVal) : null,
     item_name: $("item-name").value.trim(),
     sale_rate: numVal("item-sale-rate"),
     opening_stock: numVal("item-opening-stock"),
@@ -210,7 +315,8 @@ $("item-save").addEventListener("click", async () => {
   }
   try {
     await api("/api/items", { method: "POST", body: JSON.stringify(payload) });
-    await loadItems();
+    await loadCategories();
+loadItems();
     clearItemForm();
     showToast("Item saved");
   } catch (e) { showToast(e.message); }
@@ -221,7 +327,8 @@ $("item-update").addEventListener("click", async () => {
   if (!id) return showToast("Select an item first");
   try {
     const updated = await api(`/api/items/${id}`, { method: "PUT", body: JSON.stringify(getItemPayload()) });
-    await loadItems();
+    await loadCategories();
+loadItems();
     fillItemForm(updated);
     showToast("Item updated");
   } catch (e) { showToast(e.message); }
@@ -233,7 +340,8 @@ $("item-delete").addEventListener("click", async () => {
   if (!confirm("Are you sure you want to delete this item?")) return;
   try {
     await api(`/api/items/${id}`, { method: "DELETE" });
-    await loadItems();
+    await loadCategories();
+loadItems();
     clearItemForm();
     showToast("Item deleted");
   } catch (e) { showToast(e.message); }
@@ -547,36 +655,62 @@ function collectTxItems(tbodyId) {
   return items;
 }
 
-function bindPartyLookup(inputId, idField, addrId, cityId, stateId, mobId) {
+function bindPartyLookup(inputId, idField, addrId, cityId, stateId, mobId, onSelect) {
   const inputEl = $(inputId);
+  const applyParty = (found) => {
+    $(idField).value = found.id;
+    if (addrId) $(addrId).value = [found.address, found.address2].filter(Boolean).join(", ");
+    if (cityId) $(cityId).value = found.city || "";
+    if (stateId) $(stateId).value = found.state || "";
+    if (mobId) $(mobId).value = found.mobile || "";
+    if (onSelect) onSelect(found);
+  };
   attachSearchableDropdown(
     inputEl,
     () => state.parties.map((p) => ({ label: p.party_name, data: p })),
-    (found) => {
-      $(idField).value = found.id;
-      if (addrId) $(addrId).value = [found.address, found.address2].filter(Boolean).join(", ");
-      if (cityId) $(cityId).value = found.city || "";
-      if (stateId) $(stateId).value = found.state || "";
-      if (mobId) $(mobId).value = found.mobile || "";
-    }
+    applyParty
   );
   inputEl.addEventListener("change", () => {
     const found = state.parties.find((p) => p.party_name.toLowerCase() === $(inputId).value.trim().toLowerCase());
-    if (found) {
-      $(idField).value = found.id;
-      if (addrId) $(addrId).value = [found.address, found.address2].filter(Boolean).join(", ");
-      if (cityId) $(cityId).value = found.city || "";
-      if (stateId) $(stateId).value = found.state || "";
-      if (mobId) $(mobId).value = found.mobile || "";
-    }
+    if (found) applyParty(found);
   });
 }
 
 // 3. SALE FORM
-bindPartyLookup("sale-party-input", "sale-party-id", "sale-party-address", "sale-party-city", "sale-party-state", "sale-party-mobile");
-$("sale-adj").addEventListener("input", () => recalcTx("sale-items-body", "sale-sub-total", "sale-adj", "sale-net-total"));
+async function fetchSaleOldBalance(partyId) {
+  if (!partyId) {
+    $("sale-old-balance").value = "";
+    recalcSaleTotals();
+    return;
+  }
+  try {
+    const res = await api(`/api/parties/${partyId}/balance`);
+    $("sale-old-balance").value = fmt2(res.balance);
+  } catch (_) {
+    $("sale-old-balance").value = "";
+  }
+  recalcSaleTotals();
+}
+
+function recalcSaleTotals() {
+  recalcTx("sale-items-body", "sale-sub-total", "sale-adj", "sale-net-total");
+  const oldVal = $("sale-old-balance").value;
+  const netVal = $("sale-net-total").value;
+  if (oldVal !== "" || netVal !== "") {
+    const oldBal = Number(oldVal) || 0;
+    const net = Number(netVal) || 0;
+    $("sale-grand-total").value = fmt2(oldBal + net);
+  } else {
+    $("sale-grand-total").value = "";
+  }
+}
+
+bindPartyLookup("sale-party-input", "sale-party-id", "sale-party-address", "sale-party-city", "sale-party-state", "sale-party-mobile", (found) => {
+  fetchSaleOldBalance(found.id);
+});
+$("sale-adj").addEventListener("input", recalcSaleTotals);
 $("sale-add-item").addEventListener("click", () => {
-  const tr = addTxRow("sale-items-body", () => recalcTx("sale-items-body", "sale-sub-total", "sale-adj", "sale-net-total"));
+  const tr = addTxRow("sale-items-body", recalcSaleTotals);
   tr.querySelector(".row-item")?.focus();
 });
 
@@ -595,6 +729,8 @@ function clearSaleForm() {
   $("sale-adj").value = "";
   $("sale-remark").value = "";
   $("sale-net-total").value = "";
+  $("sale-old-balance").value = "";
+  $("sale-grand-total").value = "";
 }
 
 async function newSaleForm() {
@@ -603,7 +739,7 @@ async function newSaleForm() {
     const res = await api("/api/sales/next-bill-no");
     $("sale-bill-no").value = res.next_bill_no;
   } catch (_) {}
-  addTxRow("sale-items-body", () => recalcTx("sale-items-body", "sale-sub-total", "sale-adj", "sale-net-total"));
+  addTxRow("sale-items-body", recalcSaleTotals);
 }
 
 function fillSaleForm(s) {
@@ -617,11 +753,12 @@ function fillSaleForm(s) {
   $("sale-bill-no").value = s.bill_no || "";
   $("sale-bill-date").value = s.bill_date || "";
   $("sale-items-body").innerHTML = "";
-  (s.items || []).forEach((it) => addTxRow("sale-items-body", () => recalcTx("sale-items-body", "sale-sub-total", "sale-adj", "sale-net-total"), it));
+  (s.items || []).forEach((it) => addTxRow("sale-items-body", recalcSaleTotals, it));
   $("sale-sub-total").value = fmt2(s.sub_total);
   $("sale-adj").value = fmt2(s.adj_amount);
   $("sale-remark").value = s.remark || "";
   $("sale-net-total").value = fmt2(s.net_total);
+  fetchSaleOldBalance(s.party_id);
 }
 
 function validateTxPartyAndItems(partyInputId, partyIdInputId, tbodyId) {
@@ -1120,6 +1257,7 @@ $("pay-search").addEventListener("click", () => {
 
 // Init
 bindNumericFormatting();
+loadCategories();
 loadItems();
 loadParties();
 
@@ -1406,7 +1544,8 @@ async function checkAuthOnLoad() {
     if (res.ok) {
       const data = await res.json();
       showAppShell(data.username);
-      loadItems();
+      loadCategories();
+loadItems();
       loadParties();
     } else {
       showLoginScreen();
@@ -1443,7 +1582,8 @@ if (loginForm) {
       }
       $("login-password").value = "";
       showAppShell(data.username);
-      loadItems();
+      loadCategories();
+loadItems();
       loadParties();
     } catch (err) {
       if (errEl) {

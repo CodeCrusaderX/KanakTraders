@@ -29,6 +29,7 @@
       <div class="nav-dropdown">
         <button type="button" class="nav-drop-btn">Master &#9662;</button>
         <div class="nav-drop-menu">
+          <button type="button" class="nav-btn" data-view="category">Category</button>
           <button type="button" class="nav-btn active" data-view="item">Item</button>
           <button type="button" class="nav-btn" data-view="party">Party</button>
         </div>
@@ -64,6 +65,47 @@
   </header>
 
   <main class="container">
+    <!-- 0. CATEGORY FORM -->
+    <section id="view-category" class="view-panel">
+      <div class="panel-title">Category Master</div>
+      <div class="split-layout">
+        <div>
+          <input type="hidden" id="category-id" />
+          <div class="form-stack">
+            <div class="form-row">
+              <label for="category-name">Category Name</label>
+              <input type="text" id="category-name" maxlength="120" />
+            </div>
+            <div class="form-row">
+              <label for="category-remark">Remark</label>
+              <input type="text" id="category-remark" maxlength="255" />
+            </div>
+          </div>
+          <div class="btn-bar">
+            <button class="btn-action btn-primary" id="category-save">Save</button>
+            <button class="btn-action" id="category-new">New</button>
+            <button class="btn-action" id="category-update">Update</button>
+            <button class="btn-action btn-danger" id="category-delete">Delete</button>
+            <button class="btn-action" id="category-search">Search</button>
+            <button class="btn-action" id="category-clear">Clear</button>
+          </div>
+        </div>
+        <div>
+          <div class="list-box">
+            <table>
+              <thead>
+                <tr>
+                  <th style="width: 60px;">SNo.</th>
+                  <th>Category Name</th>
+                </tr>
+              </thead>
+              <tbody id="category-list-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- 1. ITEM FORM -->
     <section id="view-item" class="view-panel active">
       <div class="panel-title">Item Master</div>
@@ -71,6 +113,13 @@
         <div>
           <input type="hidden" id="item-id" />
           <div class="form-stack">
+            <div class="form-row">
+              <label for="item-category-input">Category</label>
+              <div>
+                <input type="text" id="item-category-input" autocomplete="off" />
+                <input type="hidden" id="item-category-id" />
+              </div>
+            </div>
             <div class="form-row">
               <label for="item-name">Item Name</label>
               <input type="text" id="item-name" />
@@ -224,6 +273,10 @@
             <label for="sale-bill-date">Date</label>
             <input type="date" id="sale-bill-date" class="date-input" />
           </div>
+          <div class="form-row">
+            <label for="sale-old-balance">Old Balance</label>
+            <input type="text" id="sale-old-balance" class="date-input" readonly />
+          </div>
         </div>
       </div>
 
@@ -275,6 +328,10 @@
           <div class="form-row">
             <label for="sale-net-total">Net Total</label>
             <input type="text" id="sale-net-total" class="num-2dec" readonly />
+          </div>
+          <div class="form-row">
+            <label for="sale-grand-total">Grand Total</label>
+            <input type="text" id="sale-grand-total" class="num-2dec" readonly />
           </div>
         </div>
       </div>

@@ -123,3 +123,18 @@ Legend: `[ ]` Pending | `[/]` In Progress | `[x]` Completed
 
 ### 4. Verification
 - [x] Expand `tests/test_e2e.py` for Phase 4 features and run `APP_PASSWORD=admin123 .venv/bin/python -m pytest -v tests/test_e2e.py`
+
+
+## Phase 5: Sale Old Balance / Grand Total & Category Master
+### 1. Sale Invoice: `Old Balance` & `Grand Total`
+- [x] `app/static/index.html` (`#view-sale`): Add `#sale-old-balance` (below `Date`) and `#sale-grand-total` (below `Net Total`)
+- [x] `app/static/app.js`: Fetch `/api/parties/${partyId}/balance` on party selection, update `recalcSaleTotals()` for `#sale-grand-total`, and clear both on `clearSaleForm()` / `newSaleForm()`
+
+### 2. Category Master & Linking to Item Master
+- [x] Database & Models (`app/models.py`, `app/db.py`): Add `Category` table and `Item.category_id` FK + `_ensure_columns` migration
+- [x] Schemas & Routers (`app/schemas.py`, `app/routers/categories.py`, `app/routers/items.py`, `app/main.py`): Category CRUD (`/api/categories`) + `category_id` & `category_name` in Item schemas/routes
+- [x] Frontend UI (`app/static/index.html`, `app/static/app.js`): Add `Category` under `Master ▾`, `#view-category`, and searchable Category dropdown in `#view-item`
+
+### 3. Verification
+- [x] Expand `tests/test_e2e.py` for Category CRUD, Item-Category linking, and Sale `Old Balance` / `Grand Total`
+- [x] Run `APP_PASSWORD=admin123 .venv/bin/python -m pytest -v tests/test_e2e.py` and confirm all tests pass

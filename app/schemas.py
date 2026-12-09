@@ -9,9 +9,36 @@ from typing import List, Optional
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
+class CategoryBase(BaseModel):
+    category_name: str = Field(..., min_length=1, max_length=120)
+    remark: str = Field(default="", max_length=255)
+
+    @field_validator("category_name")
+    @classmethod
+    def strip_category_name(cls, v: str) -> str:
+        cleaned = v.strip()
+        if not cleaned:
+            raise ValueError("Category name cannot be blank")
+        return cleaned
+
+
+class CategoryCreate(CategoryBase):
+    pass
+
+
+class CategoryUpdate(CategoryBase):
+    pass
+
+
+class CategoryOut(CategoryBase):
+    id: int
+    model_config = ConfigDict(from_attributes=True)
+
+
 class ItemBase(BaseModel):
     item_code: Optional[str] = Field(default=None, max_length=32)
     item_name: str = Field(..., min_length=1, max_length=150)
+    category_id: Optional[int] = None
     unit: str = Field(default="PCS", min_length=1, max_length=32)
     sale_rate: Decimal = Field(default=Decimal("0.00"), ge=0)
     purchase_rate: Decimal = Field(default=Decimal("0.00"), ge=0)
@@ -45,6 +72,7 @@ class ItemUpdate(ItemBase):
 
 class ItemOut(ItemBase):
     id: int
+    category_name: Optional[str] = None
     model_config = ConfigDict(from_attributes=True)
 
 

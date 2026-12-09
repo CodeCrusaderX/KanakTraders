@@ -13,6 +13,12 @@ from app.schemas import ItemCreate, ItemOut, ItemUpdate
 bp = Blueprint("items", __name__, url_prefix="/api/items")
 
 
+def _item_out(item: Item) -> dict:
+    out = ItemOut.model_validate(item).model_dump(mode="json")
+    out["category_name"] = item.category.category_name if item.category else None
+    return out
+
+
 @bp.get("/next-code")
 def get_next_item_code():
     db = get_db_session()
@@ -30,7 +36,7 @@ def list_items():
         term = f"%{q.strip()}%"
         query = query.filter(or_(Item.item_code.ilike(term), Item.item_name.ilike(term)))
     rows = query.order_by(Item.item_name.asc(), Item.id.asc()).all()
-    return jsonify([ItemOut.model_validate(r).model_dump(mode="json") for r in rows])
+    return jsonify([_item_out(r) for r in rows])
 
 
 @bp.get("/<int:item_id>")
@@ -39,7 +45,7 @@ def get_item(item_id: int):
     item = db.query(Item).filter(Item.id == item_id).first()
     if not item:
         raise ApiError(404, "Item not found")
-    return jsonify(ItemOut.model_validate(item).model_dump(mode="json"))
+    return jsonify(_item_out(item))
 
 
 @bp.post("")
@@ -66,7 +72,7 @@ def create_item():
     except IntegrityError as exc:
         db.rollback()
         raise ApiError(409, f"Item code '{data['item_code']}' already exists") from exc
-    return jsonify(ItemOut.model_validate(item).model_dump(mode="json")), 201
+    return jsonify(_item_out(item)), 201
 
 
 @bp.put("/<int:item_id>")
@@ -94,7 +100,7 @@ def update_item(item_id: int):
     except IntegrityError as exc:
         db.rollback()
         raise ApiError(409, f"Item code '{data['item_code']}' already exists") from exc
-    return jsonify(ItemOut.model_validate(item).model_dump(mode="json"))
+    return jsonify(_item_out(item))
 
 
 @bp.delete("/<int:item_id>")

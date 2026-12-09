@@ -9,7 +9,7 @@ from pathlib import Path
 from flask import Flask, g, jsonify, request, send_file, send_from_directory, session
 
 from app.db import REPORTS_DIR, init_tables
-from app.routers import auth, items, parties, payments, purchases, receipts, reports, sales
+from app.routers import auth, categories, items, parties, payments, purchases, receipts, reports, sales
 from app.routers._helpers import ApiError
 
 if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
@@ -28,6 +28,7 @@ app.secret_key = os.environ.get("FLASK_SECRET_KEY", "kanak-traders-dev-secret-ke
 init_tables()
 
 app.register_blueprint(auth.bp)
+app.register_blueprint(categories.bp)
 app.register_blueprint(items.bp)
 app.register_blueprint(parties.bp)
 app.register_blueprint(sales.bp)

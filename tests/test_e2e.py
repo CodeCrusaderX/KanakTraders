@@ -428,3 +428,55 @@ def test_phase4_uniqueness_strict_validation_and_remarks(client):
     pdf_file = client.get(ps_pdf.get_json()["url"])
     assert pdf_file.status_code == 200
     assert pdf_file.data.startswith(b"%PDF")
+
+
+def test_phase5_category_master_and_sale_old_balance(client):
+    # UI contains new Phase 5 elements
+    home = client.get("/")
+    assert home.status_code == 200
+    assert b'id="sale-old-balance"' in home.data
+    assert b'id="sale-grand-total"' in home.data
+    assert b'id="view-category"' in home.data
+    assert b'id="item-category-input"' in home.data
+
+    # Category CRUD & case-insensitive uniqueness
+    c1 = client.post("/api/categories", json={"category_name": "Hardware", "remark": "Tools & fittings"})
+    assert c1.status_code == 201
+    cat_id = c1.get_json()["id"]
+
+    c_dup = client.post("/api/categories", json={"category_name": "hardware", "remark": ""})
+    assert c_dup.status_code == 409
+
+    c_list = client.get("/api/categories")
+    assert c_list.status_code == 200
+    assert any(c["category_name"] == "Hardware" for c in c_list.get_json())
+
+    c_upd = client.put(f"/api/categories/{cat_id}", json={"category_name": "Hardware & Tools", "remark": "Updated"})
+    assert c_upd.status_code == 200
+    assert c_upd.get_json()["category_name"] == "Hardware & Tools"
+
+    # Link Item to Category
+    item_res = client.post(
+        "/api/items",
+        json={"item_name": "Hammer", "category_id": cat_id, "sale_rate": "250.00", "opening_stock": "10.00"},
+    )
+    assert item_res.status_code == 201
+    item_data = item_res.get_json()
+    assert item_data["category_id"] == cat_id
+    assert item_data["category_name"] == "Hardware & Tools"
+
+    # Block deleting category referenced by item
+    c_del_blocked = client.delete(f"/api/categories/{cat_id}")
+    assert c_del_blocked.status_code == 409
+
+    # Delete item then delete category
+    assert client.delete(f"/api/items/{item_data['id']}").status_code in (200, 204)
+    assert client.delete(f"/api/categories/{cat_id}").status_code == 200
+
+    # Sale Old Balance endpoint (/api/parties/<id>/balance)
+    party_res = client.post("/api/parties", json={"party_name": "Balance Party", "opening_debit": "500.00"})
+    assert party_res.status_code == 201
+    p_id = party_res.get_json()["id"]
+    bal_res = client.get(f"/api/parties/{p_id}/balance")
+    assert bal_res.status_code == 200
+    assert float(bal_res.get_json()["balance"]) == 500.0

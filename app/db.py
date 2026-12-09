@@ -75,7 +75,10 @@ SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 def _ensure_columns() -> None:
     """Add any missing columns on existing tables (lightweight schema evolution)."""
     migrations = {
-        "items": [("remark", "VARCHAR(255) NOT NULL DEFAULT ''")],
+        "items": [
+            ("remark", "VARCHAR(255) NOT NULL DEFAULT ''"),
+            ("category_id", "INTEGER REFERENCES categories(id)"),
+        ],
         "parties": [
             ("address2", "VARCHAR(255) NOT NULL DEFAULT ''"),
             ("city", "VARCHAR(120) NOT NULL DEFAULT ''"),
