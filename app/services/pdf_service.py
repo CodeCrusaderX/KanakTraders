@@ -426,6 +426,9 @@ def generate_all_item_stock_pdf(data: dict) -> Path:
     pdf = _new_quarter_a4_pdf()
     pdf.set_font("Helvetica", "B", 10)
     pdf.cell(USABLE_W, 5.5, "ALL ITEM STOCK", new_x="LMARGIN", new_y="NEXT", align="C")
+    cat_label = data.get("category_name") or "All Categories"
+    pdf.set_font("Helvetica", "", 7.5)
+    pdf.cell(USABLE_W, 4.0, f"Category: {cat_label}", new_x="LMARGIN", new_y="NEXT", align="C")
     pdf.ln(1)
 
     col_widths = [8.0, 29.0, 13.0, 13.0, 13.0, 13.0]

@@ -1781,9 +1781,22 @@ $("is-pdf-btn")?.addEventListener("click", async () => {
 });
 
 // All Item Stock
+function populateAllItemStockCategories() {
+  const sel = $("ais-category");
+  if (!sel) return;
+  const current = sel.value;
+  sel.innerHTML =
+    '<option value="">All Categories</option>' +
+    state.categories.map((c) => `<option value="${c.id}">${c.category_name}</option>`).join("");
+  if (current) sel.value = current;
+}
+
 async function loadAllItemStock(notify = false) {
   try {
-    const data = await api("/api/reports/item-stock");
+    populateAllItemStockCategories();
+    const catId = $("ais-category")?.value || "";
+    const url = catId ? `/api/reports/item-stock?category_id=${encodeURIComponent(catId)}` : "/api/reports/item-stock";
+    const data = await api(url);
     const tbody = $("ais-tbody");
     tbody.innerHTML = data.rows
       .map(
@@ -1808,10 +1821,13 @@ async function loadAllItemStock(notify = false) {
   }
 }
 
+$("ais-category")?.addEventListener("change", () => loadAllItemStock(false));
 $("ais-view-btn")?.addEventListener("click", () => loadAllItemStock(true));
 $("ais-pdf-btn")?.addEventListener("click", async () => {
   try {
-    const res = await api("/api/reports/item-stock/pdf");
+    const catId = $("ais-category")?.value || "";
+    const url = catId ? `/api/reports/item-stock/pdf?category_id=${encodeURIComponent(catId)}` : "/api/reports/item-stock/pdf";
+    const res = await api(url);
     window.open(res.url, "_blank");
   } catch (e) {
     showToast(e.message);

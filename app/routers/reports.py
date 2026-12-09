@@ -9,7 +9,7 @@ from typing import Any, Optional
 from flask import Blueprint, jsonify, request
 from sqlalchemy import func
 
-from app.models import Item, Party, Payment, Purchase, PurchaseItem, Receipt, Sale, SaleItem
+from app.models import Category, Item, Party, Payment, Purchase, PurchaseItem, Receipt, Sale, SaleItem
 from app.routers._helpers import ApiError, get_db_session as get_db
 from app.services.pdf_service import (
     generate_all_item_stock_pdf,
@@ -232,9 +232,13 @@ def _build_item_statement_data(
     }
 
 
-def _build_all_item_stock_data() -> dict[str, Any]:
+def _build_all_item_stock_data(category_id: Optional[int] = None) -> dict[str, Any]:
     db = get_db()
-    items = db.query(Item).order_by(func.lower(Item.item_name).asc()).all()
+    cat_map = {c.id: c.category_name for c in db.query(Category).all()}
+    query = db.query(Item)
+    if category_id is not None:
+        query = query.filter(Item.category_id == category_id)
+    items = query.order_by(func.lower(Item.item_name).asc()).all()
 
     pur_totals = dict(db.query(PurchaseItem.item_id, func.coalesce(func.sum(PurchaseItem.qty), 0)).group_by(PurchaseItem.item_id).all())
     sale_totals = dict(db.query(SaleItem.item_id, func.coalesce(func.sum(SaleItem.qty), 0)).group_by(SaleItem.item_id).all())
@@ -250,6 +254,7 @@ def _build_all_item_stock_data() -> dict[str, Any]:
                 "s_no": idx,
                 "item_id": it.id,
                 "item_name": it.item_name,
+                "category_name": cat_map.get(it.category_id, "") if it.category_id else "",
                 "opening_stock": _fmt2(op),
                 "total_purchased": _fmt2(tot_pur),
                 "total_sold": _fmt2(tot_sold),
@@ -257,7 +262,8 @@ def _build_all_item_stock_data() -> dict[str, Any]:
             }
         )
 
-    return {"rows": rows}
+    selected_category = cat_map.get(category_id, "All Categories") if category_id is not None else "All Categories"
+    return {"category_name": selected_category, "rows": rows}
 
 
 @bp.get("/party-statement")
@@ -336,13 +342,24 @@ def get_item_statement_pdf():
     return jsonify({"filename": pdf_path.name, "url": f"/api/reports/{pdf_path.name}"})
 
 
+def _parse_optional_int(val: Optional[str], field: str) -> Optional[int]:
+    if not val or not val.strip():
+        return None
+    try:
+        return int(val)
+    except ValueError as exc:
+        raise ApiError(422, f"{field} must be an integer") from exc
+
+
 @bp.get("/item-stock")
 def get_item_stock():
-    return jsonify(_build_all_item_stock_data())
+    category_id = _parse_optional_int(request.args.get("category_id"), "category_id")
+    return jsonify(_build_all_item_stock_data(category_id))
 
 
 @bp.get("/item-stock/pdf")
 def get_item_stock_pdf():
-    data = _build_all_item_stock_data()
+    category_id = _parse_optional_int(request.args.get("category_id"), "category_id")
+    data = _build_all_item_stock_data(category_id)
     pdf_path = generate_all_item_stock_pdf(data)
     return jsonify({"filename": pdf_path.name, "url": f"/api/reports/{pdf_path.name}"})
