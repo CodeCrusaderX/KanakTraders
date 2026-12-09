@@ -15,9 +15,10 @@ A4_HEIGHT = 297.0
 QUAD_WIDTH = 105.0
 QUAD_HEIGHT = 147.0
 MARGIN = 8.0
-RIGHT_MARGIN = A4_WIDTH - QUAD_WIDTH + MARGIN  # 113.0 mm (keeps x <= 97mm)
+LEFT_MARGIN = (A4_WIDTH - QUAD_WIDTH) / 2.0 + MARGIN  # 60.5 mm (centered 105mm sheet)
+RIGHT_MARGIN = (A4_WIDTH - QUAD_WIDTH) / 2.0 + MARGIN  # 60.5 mm (keeps x <= 149.5mm)
 BOTTOM_MARGIN = A4_HEIGHT - QUAD_HEIGHT + MARGIN  # 158.0 mm (auto page break at y = 139mm)
-USABLE_W = QUAD_WIDTH - 2 * MARGIN  # 89.0 mm (x: 8mm..97mm)
+USABLE_W = QUAD_WIDTH - 2 * MARGIN  # 89.0 mm (x: 60.5mm..149.5mm)
 
 
 def _safe_filename(text: str) -> str:
@@ -27,7 +28,7 @@ def _safe_filename(text: str) -> str:
 def _new_quarter_a4_pdf() -> FPDF:
     """Create an A4 FPDF instance constrained to the top-left 1/4th A4 quadrant (105mm x 147mm)."""
     pdf = FPDF(orientation="P", unit="mm", format="A4")
-    pdf.set_margins(MARGIN, MARGIN, RIGHT_MARGIN)
+    pdf.set_margins(LEFT_MARGIN, MARGIN, RIGHT_MARGIN)
     pdf.set_auto_page_break(auto=True, margin=BOTTOM_MARGIN)
     pdf.add_page()
     return pdf
