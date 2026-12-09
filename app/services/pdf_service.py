@@ -11,7 +11,7 @@ from app.db import REPORTS_DIR
 from app.models import Sale
 
 A6_WIDTH = 105.0
-A6_HEIGHT = 148.5
+A6_HEIGHT = 147.0
 MARGIN = 5.0
 USABLE_W = A6_WIDTH - 2 * MARGIN  # 95.0 mm
 
@@ -24,7 +24,7 @@ def _new_quarter_a4_pdf() -> FPDF:
     """Create an FPDF instance sized to 1/4th A4 (105mm x 148.5mm)."""
     pdf = FPDF(orientation="P", unit="mm", format=(A6_WIDTH, A6_HEIGHT))
     pdf.set_margins(MARGIN, MARGIN, MARGIN)
-    pdf.set_auto_page_break(auto=True, margin=6)
+    pdf.set_auto_page_break(auto=True, margin=MARGIN)
     pdf.add_page()
     return pdf
 
