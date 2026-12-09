@@ -1798,8 +1798,42 @@ async function loadAllItemStock(notify = false) {
     const url = catId ? `/api/reports/item-stock?category_id=${encodeURIComponent(catId)}` : "/api/reports/item-stock";
     const data = await api(url);
     const tbody = $("ais-tbody");
-    tbody.innerHTML = data.rows
-      .map(
+    const groups = data.groups || [];
+    if (!catId) {
+      const parts = [];
+      for (const g of groups) {
+        parts.push(`<tr class="cat-subtotal-row">
+          <td></td>
+          <td>${g.category_name} (Subtotal)</td>
+          <td class="num">${g.subtotal.opening_stock}</td>
+          <td class="num">${g.subtotal.purchased}</td>
+          <td class="num">${g.subtotal.sold}</td>
+          <td class="num">${g.subtotal.current_stock}</td>
+        </tr>`);
+        for (const r of g.items) {
+          parts.push(`<tr>
+            <td>${r.s_no}</td>
+            <td class="cat-item-indent">${r.item_name}</td>
+            <td class="num">${r.opening_stock}</td>
+            <td class="num">${r.total_purchased}</td>
+            <td class="num">${r.total_sold}</td>
+            <td class="num">${r.current_stock}</td>
+          </tr>`);
+        }
+      }
+      if (data.grand_total && groups.length > 0) {
+        parts.push(`<tr class="grand-total-row">
+          <td></td>
+          <td>Grand Total</td>
+          <td class="num">${data.grand_total.opening_stock}</td>
+          <td class="num">${data.grand_total.purchased}</td>
+          <td class="num">${data.grand_total.sold}</td>
+          <td class="num">${data.grand_total.current_stock}</td>
+        </tr>`);
+      }
+      tbody.innerHTML = parts.join("");
+    } else {
+      const parts = (data.rows || []).map(
         (r) => `<tr>
           <td>${r.s_no}</td>
           <td>${r.item_name}</td>
@@ -1808,8 +1842,20 @@ async function loadAllItemStock(notify = false) {
           <td class="num">${r.total_sold}</td>
           <td class="num">${r.current_stock}</td>
         </tr>`
-      )
-      .join("");
+      );
+      if (groups.length > 0) {
+        const g = groups[0];
+        parts.push(`<tr class="cat-subtotal-row">
+          <td></td>
+          <td>${g.category_name} (Subtotal)</td>
+          <td class="num">${g.subtotal.opening_stock}</td>
+          <td class="num">${g.subtotal.purchased}</td>
+          <td class="num">${g.subtotal.sold}</td>
+          <td class="num">${g.subtotal.current_stock}</td>
+        </tr>`);
+      }
+      tbody.innerHTML = parts.join("");
+    }
     if (notify) {
       tbody.classList.remove("refreshed-flash");
       void tbody.offsetWidth;

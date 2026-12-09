@@ -243,18 +243,43 @@ def _build_all_item_stock_data(category_id: Optional[int] = None) -> dict[str, A
     pur_totals = dict(db.query(PurchaseItem.item_id, func.coalesce(func.sum(PurchaseItem.qty), 0)).group_by(PurchaseItem.item_id).all())
     sale_totals = dict(db.query(SaleItem.item_id, func.coalesce(func.sum(SaleItem.qty), 0)).group_by(SaleItem.item_id).all())
 
-    rows: list[dict[str, Any]] = []
-    for idx, it in enumerate(items, start=1):
+    grouped_map: dict[str, list[dict[str, Any]]] = {}
+    raw_totals: dict[str, dict[str, Decimal]] = {}
+    grand_op = Decimal("0")
+    grand_pur = Decimal("0")
+    grand_sold = Decimal("0")
+    grand_cur = Decimal("0")
+
+    for it in items:
+        cat_name = cat_map.get(it.category_id, "Uncategorized") if it.category_id else "Uncategorized"
         op = Decimal(it.opening_stock or 0)
         tot_pur = Decimal(pur_totals.get(it.id, 0) or 0)
         tot_sold = Decimal(sale_totals.get(it.id, 0) or 0)
         cur_stock = op + tot_pur - tot_sold
-        rows.append(
+
+        grand_op += op
+        grand_pur += tot_pur
+        grand_sold += tot_sold
+        grand_cur += cur_stock
+
+        if cat_name not in grouped_map:
+            grouped_map[cat_name] = []
+            raw_totals[cat_name] = {
+                "op": Decimal("0"),
+                "pur": Decimal("0"),
+                "sold": Decimal("0"),
+                "cur": Decimal("0"),
+            }
+        raw_totals[cat_name]["op"] += op
+        raw_totals[cat_name]["pur"] += tot_pur
+        raw_totals[cat_name]["sold"] += tot_sold
+        raw_totals[cat_name]["cur"] += cur_stock
+
+        grouped_map[cat_name].append(
             {
-                "s_no": idx,
                 "item_id": it.id,
                 "item_name": it.item_name,
-                "category_name": cat_map.get(it.category_id, "") if it.category_id else "",
+                "category_name": cat_name,
                 "opening_stock": _fmt2(op),
                 "total_purchased": _fmt2(tot_pur),
                 "total_sold": _fmt2(tot_sold),
@@ -262,8 +287,41 @@ def _build_all_item_stock_data(category_id: Optional[int] = None) -> dict[str, A
             }
         )
 
+    rows: list[dict[str, Any]] = []
+    groups: list[dict[str, Any]] = []
+    s_no = 1
+    for cat_name in sorted(grouped_map.keys(), key=lambda c: c.lower()):
+        cat_items = grouped_map[cat_name]
+        for item_dict in cat_items:
+            item_dict["s_no"] = s_no
+            rows.append(item_dict)
+            s_no += 1
+        t = raw_totals[cat_name]
+        groups.append(
+            {
+                "category_name": cat_name,
+                "subtotal": {
+                    "opening_stock": _fmt2(t["op"]),
+                    "purchased": _fmt2(t["pur"]),
+                    "sold": _fmt2(t["sold"]),
+                    "current_stock": _fmt2(t["cur"]),
+                },
+                "items": cat_items,
+            }
+        )
+
     selected_category = cat_map.get(category_id, "All Categories") if category_id is not None else "All Categories"
-    return {"category_name": selected_category, "rows": rows}
+    return {
+        "category_name": selected_category,
+        "rows": rows,
+        "groups": groups,
+        "grand_total": {
+            "opening_stock": _fmt2(grand_op),
+            "purchased": _fmt2(grand_pur),
+            "sold": _fmt2(grand_sold),
+            "current_stock": _fmt2(grand_cur),
+        },
+    }
 
 
 @bp.get("/party-statement")
