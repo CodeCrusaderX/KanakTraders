@@ -254,7 +254,24 @@ def download_sale_pdf(sale_id: int, mode: str):
     sale = db.query(Sale).options(joinedload(Sale.items)).filter(Sale.id == sale_id).first()
     if not sale:
         raise ApiError(404, "Sale bill not found")
-    pdf_path = generate_sale_pdf(sale, mode)
+
+    from sqlalchemy import func
+    from app.models import Payment, Purchase, Receipt
+
+    party = db.query(Party).filter(Party.id == sale.party_id).first()
+    opening = float(party.opening_balance or 0) if party else 0.0
+    sales_total = float(
+        db.query(func.coalesce(func.sum(Sale.net_total), 0))
+        .filter(Sale.party_id == sale.party_id, Sale.id != sale.id)
+        .scalar()
+        or 0
+    )
+    receipts_total = float(db.query(func.coalesce(func.sum(Receipt.amount), 0)).filter(Receipt.party_id == sale.party_id).scalar() or 0)
+    purchases_total = float(db.query(func.coalesce(func.sum(Purchase.net_total), 0)).filter(Purchase.party_id == sale.party_id).scalar() or 0)
+    payments_total = float(db.query(func.coalesce(func.sum(Payment.amount), 0)).filter(Payment.party_id == sale.party_id).scalar() or 0)
+    old_balance = round(opening + sales_total - receipts_total - purchases_total + payments_total, 2)
+
+    pdf_path = generate_sale_pdf(sale, mode, old_balance=old_balance)
     return send_file(
         str(pdf_path),
         mimetype="application/pdf",

@@ -37,6 +37,7 @@ def _new_quarter_a4_pdf() -> FPDF:
 def generate_sale_pdf(
     sale: Sale,
     mode: Literal["delivery_challan", "challan_rate", "d_challan", "rate_bill"],
+    old_balance: float = 0.0,
 ) -> Path:
     """Generate 1/4th A4 Delivery Challan (no rates) or Rate Bill (with rates & totals) PDF."""
     REPORTS_DIR.mkdir(parents=True, exist_ok=True)
@@ -108,6 +109,11 @@ def generate_sale_pdf(
         pdf.cell(val_w, 4.5, f"{float(sale.adj_amount):.2f}", border=1, align="R", new_x="LMARGIN", new_y="NEXT")
         pdf.cell(label_w, 5, "Net Total:", border=1, align="R")
         pdf.cell(val_w, 5, f"{float(sale.net_total):.2f}", border=1, align="R", new_x="LMARGIN", new_y="NEXT")
+        pdf.cell(label_w, 4.5, "Old Balance:", border=1, align="R")
+        pdf.cell(val_w, 4.5, f"{float(old_balance):.2f}", border=1, align="R", new_x="LMARGIN", new_y="NEXT")
+        grand_total = float(old_balance) + float(sale.net_total or 0)
+        pdf.cell(label_w, 5, "Grand Total:", border=1, align="R")
+        pdf.cell(val_w, 5, f"{grand_total:.2f}", border=1, align="R", new_x="LMARGIN", new_y="NEXT")
 
     pdf.ln(6)
     pdf.set_font("Helvetica", "", 7)
