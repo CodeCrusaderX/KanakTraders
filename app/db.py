@@ -115,6 +115,10 @@ def init_tables() -> None:
 
     Base.metadata.create_all(bind=engine)
     _ensure_columns()
+    with SessionLocal() as db:
+        if not db.get(models.AppSetting, "app_password"):
+            db.add(models.AppSetting(key="app_password", value=os.environ.get("APP_PASSWORD", "12345678")))
+            db.commit()
 
 
 def get_db() -> Generator[Session, None, None]:

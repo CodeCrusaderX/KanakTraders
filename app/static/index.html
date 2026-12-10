@@ -58,6 +58,7 @@
         <button type="button" class="nav-drop-btn">Account &#9662;</button>
         <div class="nav-drop-menu">
           <div id="nav-current-user" class="nav-user-label">User: admin</div>
+          <button type="button" id="change-password-btn" class="nav-logout-btn">Change Password</button>
           <button type="button" id="logout-btn" class="nav-logout-btn">Logout</button>
         </div>
       </div>
@@ -821,6 +822,34 @@
         <button type="button" class="btn-action btn-primary" id="print-checklist-ok">OK</button>
         <button type="button" class="btn-action" id="print-checklist-cancel">Cancel</button>
       </div>
+    </div>
+  </div>
+
+  <!-- Change Password Modal -->
+  <div id="change-password-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="change-password-title">
+    <div class="modal-card modal-compact">
+      <div class="modal-header">
+        <strong id="change-password-title">Change Password</strong>
+      </div>
+      <form id="change-password-form" class="modal-body" style="display:flex;flex-direction:column;gap:10px;">
+        <div class="form-row">
+          <label for="cp-current">Current Password</label>
+          <input type="password" id="cp-current" required autocomplete="current-password" />
+        </div>
+        <div class="form-row">
+          <label for="cp-new">New Password</label>
+          <input type="password" id="cp-new" required autocomplete="new-password" />
+        </div>
+        <div class="form-row">
+          <label for="cp-confirm">Confirm New Password</label>
+          <input type="password" id="cp-confirm" required autocomplete="new-password" />
+        </div>
+        <div id="cp-error" style="color:#c0392b;font-size:12px;display:none;"></div>
+        <div class="modal-actions">
+          <button type="submit" class="btn-action btn-primary" id="cp-save-btn">Save</button>
+          <button type="button" class="btn-action" id="cp-cancel-btn">Cancel</button>
+        </div>
+      </form>
     </div>
   </div>
 

@@ -480,3 +480,51 @@ def test_phase5_category_master_and_sale_old_balance(client):
     bal_res = client.get(f"/api/parties/{p_id}/balance")
     assert bal_res.status_code == 200
     assert float(bal_res.get_json()["balance"]) == 500.0
+
+
+def test_phase6_all_item_stock_a4_pdf_and_change_password(client):
+    # 1. All Item Stock A4 PDF
+    stock_pdf = client.get("/api/reports/item-stock/pdf")
+    assert stock_pdf.status_code == 200
+    pdf_url = stock_pdf.get_json()["url"]
+    pdf_bytes = client.get(pdf_url)
+    assert pdf_bytes.status_code == 200
+    assert pdf_bytes.data.startswith(b"%PDF-")
+
+    # 2. Change Password validation & persistence
+    bad_cur = client.post(
+        "/api/auth/change-password",
+        json={"current_password": "wrong", "new_password": "newpass123", "confirm_password": "newpass123"},
+    )
+    assert bad_cur.status_code == 400
+
+    empty_new = client.post(
+        "/api/auth/change-password",
+        json={"current_password": "admin123", "new_password": "", "confirm_password": ""},
+    )
+    assert empty_new.status_code == 400
+
+    mismatch = client.post(
+        "/api/auth/change-password",
+        json={"current_password": "admin123", "new_password": "newpass123", "confirm_password": "other"},
+    )
+    assert mismatch.status_code == 400
+
+    ok_res = client.post(
+        "/api/auth/change-password",
+        json={"current_password": "admin123", "new_password": "newpass123", "confirm_password": "newpass123"},
+    )
+    assert ok_res.status_code == 200
+    assert ok_res.get_json()["ok"] is True
+
+    # Logout and verify old password fails while new password succeeds
+    assert client.post("/api/auth/logout").status_code == 200
+    assert client.post("/api/auth/login", json={"password": "admin123"}).status_code == 401
+    assert client.post("/api/auth/login", json={"password": "newpass123"}).status_code == 200
+
+    # Restore original password
+    restore = client.post(
+        "/api/auth/change-password",
+        json={"current_password": "newpass123", "new_password": "admin123", "confirm_password": "admin123"},
+    )
+    assert restore.status_code == 200

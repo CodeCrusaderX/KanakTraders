@@ -1602,6 +1602,71 @@ if (logoutBtn) {
   });
 }
 
+const changePasswordBtn = $("change-password-btn");
+const changePasswordModal = $("change-password-modal");
+const changePasswordForm = $("change-password-form");
+const cpCancelBtn = $("cp-cancel-btn");
+const cpError = $("cp-error");
+
+function closeChangePasswordModal() {
+  if (changePasswordModal) changePasswordModal.classList.remove("open");
+  if (changePasswordForm) changePasswordForm.reset();
+  if (cpError) {
+    cpError.textContent = "";
+    cpError.style.display = "none";
+  }
+}
+
+if (changePasswordBtn && changePasswordModal) {
+  changePasswordBtn.addEventListener("click", () => {
+    closeChangePasswordModal();
+    changePasswordModal.classList.add("open");
+    const curInput = $("cp-current");
+    if (curInput) curInput.focus();
+  });
+}
+
+if (cpCancelBtn) {
+  cpCancelBtn.addEventListener("click", closeChangePasswordModal);
+}
+
+if (changePasswordForm) {
+  changePasswordForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (cpError) {
+      cpError.textContent = "";
+      cpError.style.display = "none";
+    }
+    const current_password = $("cp-current")?.value || "";
+    const new_password = $("cp-new")?.value || "";
+    const confirm_password = $("cp-confirm")?.value || "";
+    try {
+      const res = await fetch("/api/auth/change-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ current_password, new_password, confirm_password }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        if (cpError) {
+          cpError.textContent = data.detail || "Failed to change password";
+          cpError.style.display = "block";
+        }
+        return;
+      }
+      closeChangePasswordModal();
+      if (typeof showToast === "function") {
+        showToast("Password updated successfully");
+      }
+    } catch (_) {
+      if (cpError) {
+        cpError.textContent = "Network error";
+        cpError.style.display = "block";
+      }
+    }
+  });
+}
+
 // Populate datalists for Party Statement & Item Statement
 async function populateStatementDatalists() {
   try {

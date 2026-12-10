@@ -34,6 +34,15 @@ def _new_quarter_a4_pdf() -> FPDF:
     return pdf
 
 
+def _new_full_a4_pdf() -> FPDF:
+    """Create a full standard A4 FPDF instance (210mm x 297mm) with 10mm margins."""
+    pdf = FPDF(orientation="P", unit="mm", format="A4")
+    pdf.set_margins(10.0, 10.0, 10.0)
+    pdf.set_auto_page_break(auto=True, margin=10.0)
+    pdf.add_page()
+    return pdf
+
+
 def generate_sale_pdf(
     sale: Sale,
     mode: Literal["delivery_challan", "challan_rate", "d_challan", "rate_bill"],
@@ -419,24 +428,26 @@ def generate_item_statement_pdf(data: dict) -> Path:
 
 
 def generate_all_item_stock_pdf(data: dict) -> Path:
-    """Generate 1/4th A4 All Item Stock PDF."""
+    """Generate full A4 (210mm x 297mm) All Item Stock PDF."""
     REPORTS_DIR.mkdir(parents=True, exist_ok=True)
     output_path = REPORTS_DIR / "All_Item_Stock.pdf"
 
-    pdf = _new_quarter_a4_pdf()
-    pdf.set_font("Helvetica", "B", 10)
-    pdf.cell(USABLE_W, 5.5, "ALL ITEM STOCK", new_x="LMARGIN", new_y="NEXT", align="C")
+    a4_usable_w = 190.0
+    pdf = _new_full_a4_pdf()
+    pdf.set_font("Helvetica", "B", 14)
+    pdf.cell(a4_usable_w, 8.0, "ALL ITEM STOCK", new_x="LMARGIN", new_y="NEXT", align="C")
     cat_label = data.get("category_name") or "All Categories"
-    pdf.set_font("Helvetica", "", 7.5)
-    pdf.cell(USABLE_W, 4.0, f"Category: {cat_label}", new_x="LMARGIN", new_y="NEXT", align="C")
-    pdf.ln(1)
+    pdf.set_font("Helvetica", "", 10)
+    pdf.cell(a4_usable_w, 6.0, f"Category: {cat_label}", new_x="LMARGIN", new_y="NEXT", align="C")
+    pdf.ln(3)
 
-    col_widths = [8.0, 29.0, 13.0, 13.0, 13.0, 13.0]
-    headers = ["SNo", "Item Name", "Op.Stk", "Pur.", "Sold", "Stock"]
-    pdf.set_font("Helvetica", "B", 6.5)
+    col_widths = [14.0, 76.0, 25.0, 25.0, 25.0, 25.0]
+    headers = ["S.No", "Item Name", "Opening Stock", "Purchased", "Sold", "Current Stock"]
+    pdf.set_fill_color(240, 243, 247)
+    pdf.set_font("Helvetica", "B", 9.5)
     for w, h in zip(col_widths, headers):
-        align = "C" if h == "SNo" else ("R" if h not in ("Item Name",) else "L")
-        pdf.cell(w, 4.5, h, border=1, align=align)
+        align = "C" if h == "S.No" else ("L" if h == "Item Name" else "R")
+        pdf.cell(w, 7.0, h, border=1, align=align, fill=True)
     pdf.ln()
 
     groups = data.get("groups") or []
@@ -446,57 +457,57 @@ def generate_all_item_stock_pdf(data: dict) -> Path:
         for g in groups:
             sub = g["subtotal"]
             pdf.set_fill_color(235, 238, 242)
-            pdf.set_font("Helvetica", "B", 6.5)
-            pdf.cell(col_widths[0], 4.2, "", border=1, align="C", fill=True)
-            pdf.cell(col_widths[1], 4.2, f"{g['category_name'][:14]} (Sub)", border=1, align="L", fill=True)
-            pdf.cell(col_widths[2], 4.2, sub["opening_stock"], border=1, align="R", fill=True)
-            pdf.cell(col_widths[3], 4.2, sub["purchased"], border=1, align="R", fill=True)
-            pdf.cell(col_widths[4], 4.2, sub["sold"], border=1, align="R", fill=True)
-            pdf.cell(col_widths[5], 4.2, sub["current_stock"], border=1, align="R", fill=True)
+            pdf.set_font("Helvetica", "B", 9)
+            pdf.cell(col_widths[0], 6.5, "", border=1, align="C", fill=True)
+            pdf.cell(col_widths[1], 6.5, f"{g['category_name'][:40]} (Subtotal)", border=1, align="L", fill=True)
+            pdf.cell(col_widths[2], 6.5, sub["opening_stock"], border=1, align="R", fill=True)
+            pdf.cell(col_widths[3], 6.5, sub["purchased"], border=1, align="R", fill=True)
+            pdf.cell(col_widths[4], 6.5, sub["sold"], border=1, align="R", fill=True)
+            pdf.cell(col_widths[5], 6.5, sub["current_stock"], border=1, align="R", fill=True)
             pdf.ln()
 
-            pdf.set_font("Helvetica", "", 6.5)
+            pdf.set_font("Helvetica", "", 9)
             for r in g["items"]:
-                pdf.cell(col_widths[0], 4.2, str(r["s_no"]), border=1, align="C")
-                pdf.cell(col_widths[1], 4.2, f"  {r['item_name'][:20]}", border=1, align="L")
-                pdf.cell(col_widths[2], 4.2, r["opening_stock"], border=1, align="R")
-                pdf.cell(col_widths[3], 4.2, r["total_purchased"], border=1, align="R")
-                pdf.cell(col_widths[4], 4.2, r["total_sold"], border=1, align="R")
-                pdf.cell(col_widths[5], 4.2, r["current_stock"], border=1, align="R")
+                pdf.cell(col_widths[0], 6.0, str(r["s_no"]), border=1, align="C")
+                pdf.cell(col_widths[1], 6.0, f"  {r['item_name'][:45]}", border=1, align="L")
+                pdf.cell(col_widths[2], 6.0, r["opening_stock"], border=1, align="R")
+                pdf.cell(col_widths[3], 6.0, r["total_purchased"], border=1, align="R")
+                pdf.cell(col_widths[4], 6.0, r["total_sold"], border=1, align="R")
+                pdf.cell(col_widths[5], 6.0, r["current_stock"], border=1, align="R")
                 pdf.ln()
 
         gt = data.get("grand_total")
         if gt:
             pdf.set_fill_color(220, 225, 232)
-            pdf.set_font("Helvetica", "B", 6.5)
-            pdf.cell(col_widths[0], 4.4, "", border=1, align="C", fill=True)
-            pdf.cell(col_widths[1], 4.4, "Grand Total", border=1, align="L", fill=True)
-            pdf.cell(col_widths[2], 4.4, gt["opening_stock"], border=1, align="R", fill=True)
-            pdf.cell(col_widths[3], 4.4, gt["purchased"], border=1, align="R", fill=True)
-            pdf.cell(col_widths[4], 4.4, gt["sold"], border=1, align="R", fill=True)
-            pdf.cell(col_widths[5], 4.4, gt["current_stock"], border=1, align="R", fill=True)
+            pdf.set_font("Helvetica", "B", 9.5)
+            pdf.cell(col_widths[0], 7.0, "", border=1, align="C", fill=True)
+            pdf.cell(col_widths[1], 7.0, "Grand Total", border=1, align="L", fill=True)
+            pdf.cell(col_widths[2], 7.0, gt["opening_stock"], border=1, align="R", fill=True)
+            pdf.cell(col_widths[3], 7.0, gt["purchased"], border=1, align="R", fill=True)
+            pdf.cell(col_widths[4], 7.0, gt["sold"], border=1, align="R", fill=True)
+            pdf.cell(col_widths[5], 7.0, gt["current_stock"], border=1, align="R", fill=True)
             pdf.ln()
     else:
-        pdf.set_font("Helvetica", "", 6.5)
+        pdf.set_font("Helvetica", "", 9)
         for r in data["rows"]:
-            pdf.cell(col_widths[0], 4.2, str(r["s_no"]), border=1, align="C")
-            pdf.cell(col_widths[1], 4.2, r["item_name"][:22], border=1, align="L")
-            pdf.cell(col_widths[2], 4.2, r["opening_stock"], border=1, align="R")
-            pdf.cell(col_widths[3], 4.2, r["total_purchased"], border=1, align="R")
-            pdf.cell(col_widths[4], 4.2, r["total_sold"], border=1, align="R")
-            pdf.cell(col_widths[5], 4.2, r["current_stock"], border=1, align="R")
+            pdf.cell(col_widths[0], 6.0, str(r["s_no"]), border=1, align="C")
+            pdf.cell(col_widths[1], 6.0, r["item_name"][:45], border=1, align="L")
+            pdf.cell(col_widths[2], 6.0, r["opening_stock"], border=1, align="R")
+            pdf.cell(col_widths[3], 6.0, r["total_purchased"], border=1, align="R")
+            pdf.cell(col_widths[4], 6.0, r["total_sold"], border=1, align="R")
+            pdf.cell(col_widths[5], 6.0, r["current_stock"], border=1, align="R")
             pdf.ln()
         if groups:
             g = groups[0]
             sub = g["subtotal"]
             pdf.set_fill_color(235, 238, 242)
-            pdf.set_font("Helvetica", "B", 6.5)
-            pdf.cell(col_widths[0], 4.4, "", border=1, align="C", fill=True)
-            pdf.cell(col_widths[1], 4.4, f"{g['category_name'][:14]} (Sub)", border=1, align="L", fill=True)
-            pdf.cell(col_widths[2], 4.4, sub["opening_stock"], border=1, align="R", fill=True)
-            pdf.cell(col_widths[3], 4.4, sub["purchased"], border=1, align="R", fill=True)
-            pdf.cell(col_widths[4], 4.4, sub["sold"], border=1, align="R", fill=True)
-            pdf.cell(col_widths[5], 4.4, sub["current_stock"], border=1, align="R", fill=True)
+            pdf.set_font("Helvetica", "B", 9.5)
+            pdf.cell(col_widths[0], 7.0, "", border=1, align="C", fill=True)
+            pdf.cell(col_widths[1], 7.0, f"{g['category_name'][:40]} (Subtotal)", border=1, align="L", fill=True)
+            pdf.cell(col_widths[2], 7.0, sub["opening_stock"], border=1, align="R", fill=True)
+            pdf.cell(col_widths[3], 7.0, sub["purchased"], border=1, align="R", fill=True)
+            pdf.cell(col_widths[4], 7.0, sub["sold"], border=1, align="R", fill=True)
+            pdf.cell(col_widths[5], 7.0, sub["current_stock"], border=1, align="R", fill=True)
             pdf.ln()
 
     pdf.output(str(output_path))
