@@ -2140,3 +2140,8 @@ function attachBillNoLookup(inputId, idFieldId, apiPath, fillFn) {
 
 attachBillNoLookup("sale-bill-no", "sale-id", "/api/sales", fillSaleForm);
 attachBillNoLookup("pur-bill-no", "pur-id", "/api/purchases", fillPurchaseForm);
+
+// Refresh auto-numbered Bill/Purchase/Receipt/Payment numbers whenever navigating or after login
+document.querySelectorAll(".nav-dropdown-item").forEach((btn) => {
+  btn.addEventListener("click", () => setTimeout(loadNextBillNumbers, 50));
+});
