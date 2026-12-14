@@ -59,6 +59,7 @@
         <div class="nav-drop-menu">
           <div id="nav-current-user" class="nav-user-label">User: admin</div>
           <button type="button" id="change-password-btn" class="nav-logout-btn">Change Password</button>
+          <button type="button" id="import-mdb-btn" class="nav-logout-btn">Import Old Data</button>
           <button type="button" id="logout-btn" class="nav-logout-btn">Logout</button>
         </div>
       </div>
@@ -313,6 +314,7 @@
           <button class="btn-action btn-danger" id="sale-delete">Delete</button>
           <button class="btn-action btn-success" id="sale-dchallan">D.Challan</button>
           <button class="btn-action btn-success" id="sale-ratebill">Rate Bill</button>
+          <button class="btn-action btn-success" id="sale-whatsapp">WhatsApp</button>
           <button class="btn-action" id="sale-search">Search</button>
           <button class="btn-action" id="sale-clear">Clear</button>
           </div>
@@ -848,6 +850,30 @@
         <div class="modal-actions">
           <button type="submit" class="btn-action btn-primary" id="cp-save-btn">Save</button>
           <button type="button" class="btn-action" id="cp-cancel-btn">Cancel</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Import Old Data (.mdb) Modal -->
+  <div id="import-mdb-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="import-mdb-title">
+    <div class="modal-card modal-compact">
+      <div class="modal-header">
+        <strong id="import-mdb-title">Import Old Data (.mdb)</strong>
+      </div>
+      <form id="import-mdb-form" class="modal-body" style="display:flex;flex-direction:column;gap:10px;">
+        <div class="form-row">
+          <label for="import-dev-password">Developer Password</label>
+          <input type="password" id="import-dev-password" required autocomplete="off" />
+        </div>
+        <div class="form-row">
+          <label for="import-mdb-file">MDB File (optional, defaults to TallyAcc.mdb)</label>
+          <input type="file" id="import-mdb-file" accept=".mdb" />
+        </div>
+        <div id="import-mdb-error" style="color:#c0392b;font-size:12px;display:none;"></div>
+        <div class="modal-actions">
+          <button type="submit" class="btn-action btn-primary" id="import-mdb-submit-btn">Import</button>
+          <button type="button" class="btn-action" id="import-mdb-cancel-btn">Cancel</button>
         </div>
       </form>
     </div>

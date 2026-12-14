@@ -14,6 +14,11 @@ from app.models import Item, Party, Sale, SaleItem
 from app.routers._helpers import ApiError, get_db_session, validate_body
 from app.schemas import SaleCreate, SaleOut, SaleUpdate
 from app.services.pdf_service import generate_report_pdf, generate_sale_pdf
+from app.services.whatsapp_service import (
+    WhatsAppApiError,
+    WhatsAppConfigError,
+    send_rate_bill_pdf,
+)
 
 from app.utils import next_sequential_no
 
@@ -80,7 +85,7 @@ def list_sales():
         query = query.filter(Sale.bill_date <= date.fromisoformat(date_to))
     if party_id:
         query = query.filter(Sale.party_id == party_id)
-    rows = query.order_by(Sale.id.desc()).all()
+    rows = query.order_by(Sale.bill_date.desc(), Sale.id.desc()).all()
     return jsonify([SaleOut.model_validate(r).model_dump(mode="json") for r in rows])
 
 
@@ -246,15 +251,7 @@ def delete_sale(sale_id: int):
     return "", 204
 
 
-@bp.get("/<int:sale_id>/pdf/<string:mode>")
-def download_sale_pdf(sale_id: int, mode: str):
-    if mode not in VALID_SALE_PDF_MODES:
-        raise ApiError(422, f"Invalid PDF mode '{mode}'")
-    db = get_db_session()
-    sale = db.query(Sale).options(joinedload(Sale.items)).filter(Sale.id == sale_id).first()
-    if not sale:
-        raise ApiError(404, "Sale bill not found")
-
+def _compute_old_balance(db, sale: Sale) -> float:
     from sqlalchemy import func
     from app.models import Payment, Purchase, Receipt
 
@@ -269,8 +266,19 @@ def download_sale_pdf(sale_id: int, mode: str):
     receipts_total = float(db.query(func.coalesce(func.sum(Receipt.amount), 0)).filter(Receipt.party_id == sale.party_id).scalar() or 0)
     purchases_total = float(db.query(func.coalesce(func.sum(Purchase.net_total), 0)).filter(Purchase.party_id == sale.party_id).scalar() or 0)
     payments_total = float(db.query(func.coalesce(func.sum(Payment.amount), 0)).filter(Payment.party_id == sale.party_id).scalar() or 0)
-    old_balance = round(opening + sales_total - receipts_total - purchases_total + payments_total, 2)
+    return round(opening + sales_total - receipts_total - purchases_total + payments_total, 2)
 
+
+@bp.get("/<int:sale_id>/pdf/<string:mode>")
+def download_sale_pdf(sale_id: int, mode: str):
+    if mode not in VALID_SALE_PDF_MODES:
+        raise ApiError(422, f"Invalid PDF mode '{mode}'")
+    db = get_db_session()
+    sale = db.query(Sale).options(joinedload(Sale.items)).filter(Sale.id == sale_id).first()
+    if not sale:
+        raise ApiError(404, "Sale bill not found")
+
+    old_balance = _compute_old_balance(db, sale)
     pdf_path = generate_sale_pdf(sale, mode, old_balance=old_balance)
     return send_file(
         str(pdf_path),
@@ -278,6 +286,36 @@ def download_sale_pdf(sale_id: int, mode: str):
         as_attachment=False,
         download_name=pdf_path.name,
     )
+
+
+@bp.post("/<int:sale_id>/send-whatsapp")
+def send_sale_whatsapp(sale_id: int):
+    db = get_db_session()
+    sale = db.query(Sale).options(joinedload(Sale.items)).filter(Sale.id == sale_id).first()
+    if not sale:
+        raise ApiError(404, "Sale bill not found")
+    if not (sale.party_mobile or "").strip():
+        raise ApiError(400, "Party mobile number is missing on this sale bill")
+
+    old_balance = _compute_old_balance(db, sale)
+    pdf_path = generate_sale_pdf(sale, "rate_bill", old_balance=old_balance)
+
+    try:
+        result = send_rate_bill_pdf(sale.party_mobile, pdf_path, str(sale.bill_no))
+    except (WhatsAppConfigError, ValueError) as exc:
+        raise ApiError(400, str(exc)) from exc
+    except WhatsAppApiError as exc:
+        raise ApiError(502, str(exc)) from exc
+    except Exception as exc:
+        raise ApiError(502, f"Failed to send WhatsApp message: {exc}") from exc
+
+    return {
+        "ok": True,
+        "bill_no": sale.bill_no,
+        "to": result["to"],
+        "media_id": result.get("media_id"),
+        "message_id": result.get("message_id"),
+    }
 
 
 @bp.get("/next-bill-no")

@@ -528,3 +528,119 @@ def test_phase6_all_item_stock_a4_pdf_and_change_password(client):
         json={"current_password": "newpass123", "new_password": "admin123", "confirm_password": "admin123"},
     )
     assert restore.status_code == 200
+
+
+
+def test_sale_send_whatsapp_rate_bill(client, monkeypatch):
+    # Create an item and two parties (one with mobile, one without)
+    item_res = client.post(
+        "/api/items",
+        json={"item_name": "WA Test Item", "code": "WA01", "unit": "PCS", "sale_rate": 100.0, "purchase_rate": 80.0},
+    )
+    assert item_res.status_code in (200, 201), item_res.get_json()
+    item = item_res.get_json()
+
+    p1_res = client.post(
+        "/api/parties",
+        json={"party_name": "WA Party With Mobile", "mobile": "9876543210", "city": "Jaipur"},
+    )
+    assert p1_res.status_code in (200, 201), p1_res.get_json()
+    party_with_mobile = p1_res.get_json()
+
+    p2_res = client.post(
+        "/api/parties",
+        json={"party_name": "WA Party No Mobile", "mobile": "", "city": "Jaipur"},
+    )
+    assert p2_res.status_code in (200, 201), p2_res.get_json()
+    party_no_mobile = p2_res.get_json()
+
+    s1_res = client.post(
+        "/api/sales",
+        json={
+            "bill_no": "WA-101",
+            "bill_date": "2026-12-10",
+            "party_id": party_with_mobile["id"],
+            "party_name": party_with_mobile["party_name"],
+            "party_mobile": "9876543210",
+            "items": [{"s_no": 1, "item_id": item["id"], "item_name": item["item_name"], "qty": 2, "rate": 100.0}],
+        },
+    )
+    assert s1_res.status_code in (200, 201), s1_res.get_json()
+    sale_with_mobile = s1_res.get_json()
+
+    s2_res = client.post(
+        "/api/sales",
+        json={
+            "bill_no": "WA-102",
+            "bill_date": "2026-12-10",
+            "party_id": party_no_mobile["id"],
+            "party_name": party_no_mobile["party_name"],
+            "party_mobile": "",
+            "items": [{"s_no": 1, "item_id": item["id"], "item_name": item["item_name"], "qty": 1, "rate": 100.0}],
+        },
+    )
+    assert s2_res.status_code in (200, 201), s2_res.get_json()
+    sale_no_mobile = s2_res.get_json()
+
+    # 1. Missing mobile -> 400
+    monkeypatch.setenv("WHATSAPP_TOKEN", "test-token")
+    monkeypatch.setenv("WHATSAPP_PHONE_ID", "123456789")
+    res_no_mobile = client.post(f"/api/sales/{sale_no_mobile['id']}/send-whatsapp")
+    assert res_no_mobile.status_code == 400
+
+    # 2. Missing config -> 400
+    monkeypatch.delenv("WHATSAPP_TOKEN", raising=False)
+    monkeypatch.delenv("WHATSAPP_PHONE_ID", raising=False)
+    res_no_cfg = client.post(f"/api/sales/{sale_with_mobile['id']}/send-whatsapp")
+    assert res_no_cfg.status_code == 400
+
+    # 3. Mocked Meta Media + Messages API success -> 200
+    monkeypatch.setenv("WHATSAPP_TOKEN", "test-token")
+    monkeypatch.setenv("WHATSAPP_PHONE_ID", "123456789")
+    monkeypatch.setenv("WHATSAPP_COUNTRY_CODE", "91")
+
+    calls = []
+
+    class DummyResp:
+        def __init__(self, status_code, payload):
+            self.status_code = status_code
+            self._payload = payload
+            self.ok = 200 <= status_code < 300
+            self.text = str(payload)
+
+        def json(self):
+            return self._payload
+
+    def fake_post(url, headers=None, data=None, files=None, json=None, timeout=None):
+        calls.append({"url": url, "data": data, "json": json})
+        if url.endswith("/media"):
+            return DummyResp(200, {"id": "media-abc-123"})
+        if url.endswith("/messages"):
+            return DummyResp(200, {"messages": [{"id": "wamid.xyz.999"}]})
+        return DummyResp(404, {"error": {"message": "Unknown URL"}})
+
+    import requests
+
+    monkeypatch.setattr(requests, "post", fake_post)
+
+    res_ok = client.post(f"/api/sales/{sale_with_mobile['id']}/send-whatsapp")
+    assert res_ok.status_code == 200
+    body = res_ok.get_json()
+    assert body["ok"] is True
+    assert body["to"] == "919876543210"
+    assert body["media_id"] == "media-abc-123"
+    assert body["message_id"] == "wamid.xyz.999"
+    assert len(calls) == 2
+    assert calls[0]["url"] == "https://graph.facebook.com/v21.0/123456789/media"
+    assert calls[1]["url"] == "https://graph.facebook.com/v21.0/123456789/messages"
+    assert calls[1]["json"]["document"]["id"] == "media-abc-123"
+    assert calls[1]["json"]["document"]["caption"] == "Rate Bill #WA-101"
+
+
+def test_import_mdb_developer_password_check(client):
+    res = client.post(
+        "/api/auth/import-mdb",
+        data={"developer_password": "wrong-password"},
+    )
+    assert res.status_code == 403
+    assert res.get_json()["detail"] == "Contact Raj Consultancy Services for accessing this feature"

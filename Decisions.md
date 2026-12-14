@@ -62,3 +62,15 @@
 - **Item Stock Ledger**:
   - `Purchase` is Inward (`+qty`) and `Sale` is Outward (`-qty`).
   - Running Stock = `Effective Opening Stock + In Qty - Out Qty`.
+
+
+## WhatsApp Rate Bill PDF Sending (Meta WhatsApp Business Cloud API)
+- **Integration**: Uses the official Meta WhatsApp Business Cloud API (`v21.0`) via `requests` in `app/services/whatsapp_service.py` (`POST /v21.0/{phone_id}/media` followed by `POST /v21.0/{phone_id}/messages` with `type="document"`).
+- **Environment Variables**:
+  - `WHATSAPP_TOKEN`: Permanent or temporary Meta System User / Sandbox access token.
+  - `WHATSAPP_PHONE_ID`: WhatsApp Business Phone Number ID from the Meta Developer App Dashboard.
+  - `WHATSAPP_COUNTRY_CODE`: Default `"91"` (prepended to 10-digit Indian mobile numbers).
+- **Meta Developer Sandbox Setup**:
+  1. Create a Meta App in the Meta for Developers portal and add the **WhatsApp** product.
+  2. Copy the **Temporary Access Token** (or generate a System User token) into `WHATSAPP_TOKEN` and the **Phone Number ID** into `WHATSAPP_PHONE_ID`.
+  3. Add recipient test phone numbers in the **WhatsApp > API Setup** panel before sending in sandbox mode.

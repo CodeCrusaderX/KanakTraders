@@ -138,3 +138,11 @@ Legend: `[ ]` Pending | `[/]` In Progress | `[x]` Completed
 ### 3. Verification
 - [x] Expand `tests/test_e2e.py` for Category CRUD, Item-Category linking, and Sale `Old Balance` / `Grand Total`
 - [x] Run `APP_PASSWORD=admin123 .venv/bin/python -m pytest -v tests/test_e2e.py` and confirm all tests pass
+
+
+## WhatsApp Rate Bill PDF Sending
+- [x] Add `requests` to `requirements.txt` and install in `.venv`.
+- [x] Implement `app/services/whatsapp_service.py` (`normalize_mobile`, `send_rate_bill_pdf` via Meta Cloud API v21.0 Media + Messages endpoints).
+- [x] Add `POST /api/sales/<int:sale_id>/send-whatsapp` in `app/routers/sales.py` with `400`/`502` error handling.
+- [x] Add `#sale-whatsapp` button in `#view-sale` and `Send Rate Bill on WhatsApp` checkbox in the Sale Print Checklist Modal (`app/static/index.html`, `app/static/app.js`).
+- [x] Document Meta Developer Sandbox setup in `Decisions.md` and add e2e tests in `tests/test_e2e.py`.

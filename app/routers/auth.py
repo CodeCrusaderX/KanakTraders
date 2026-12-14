@@ -4,11 +4,14 @@ from __future__ import annotations
 
 import hmac
 import os
+import tempfile
+from pathlib import Path
 
 from flask import Blueprint, jsonify, request, session
 
 from app.db import SessionLocal
 from app.models import AppSetting
+from app.services.import_service import import_from_mdb
 
 bp = Blueprint("auth", __name__, url_prefix="/api/auth")
 
@@ -79,3 +82,46 @@ def change_password():
         db.commit()
 
     return jsonify({"ok": True, "message": "Password updated successfully"})
+
+
+DEVELOPER_IMPORT_PASSWORD = "#Jee2022"
+
+
+@bp.post("/import-mdb")
+def import_mdb():
+    if not session.get("user"):
+        return jsonify({"detail": "Not authenticated"}), 401
+
+    if request.content_type and "multipart/form-data" in request.content_type:
+        dev_password = str(request.form.get("developer_password") or "")
+        uploaded = request.files.get("file")
+    else:
+        data = request.get_json(silent=True) or {}
+        dev_password = str(data.get("developer_password") or "")
+        uploaded = None
+
+    if not hmac.compare_digest(dev_password, DEVELOPER_IMPORT_PASSWORD):
+        return jsonify({"detail": "Contact Raj Consultancy Services for accessing this feature"}), 403
+
+    temp_path: Path | None = None
+    try:
+        if uploaded and uploaded.filename:
+            fd, tmp_name = tempfile.mkstemp(suffix=".mdb")
+            os.close(fd)
+            temp_path = Path(tmp_name)
+            uploaded.save(str(temp_path))
+            mdb_path = temp_path
+        else:
+            mdb_path = Path(__file__).resolve().parents[2] / "TallyAcc.mdb"
+            if not mdb_path.exists():
+                return jsonify({"detail": "No .mdb file uploaded and TallyAcc.mdb not found"}), 400
+
+        with SessionLocal() as db:
+            counts = import_from_mdb(mdb_path, db)
+
+        return jsonify({"ok": True, "counts": counts})
+    except Exception as exc:
+        return jsonify({"detail": f"Import failed: {exc}"}), 500
+    finally:
+        if temp_path and temp_path.exists():
+            temp_path.unlink(missing_ok=True)

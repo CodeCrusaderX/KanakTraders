@@ -803,6 +803,16 @@ function getSalePayload() {
   };
 }
 
+async function sendSaleWhatsApp(saleId) {
+  showToast("Sending Rate Bill to WhatsApp...");
+  try {
+    const res = await api(`/api/sales/${saleId}/send-whatsapp`, { method: "POST" });
+    showToast(`Rate Bill sent on WhatsApp to ${res.to}`);
+  } catch (e) {
+    showToast(e.message || "Failed to send WhatsApp");
+  }
+}
+
 $("sale-save").addEventListener("click", async () => {
   try {
     const saved = await api("/api/sales", { method: "POST", body: JSON.stringify(getSalePayload()) });
@@ -814,8 +824,12 @@ $("sale-save").addEventListener("click", async () => {
       options: [
         { id: "print-opt-dchallan", label: "D.Challan", url: `/api/sales/${saved.id}/pdf/d_challan`, checked: true },
         { id: "print-opt-ratebill", label: "Rate Bill", url: `/api/sales/${saved.id}/pdf/rate_bill`, checked: true },
+        { id: "print-opt-whatsapp", label: "Send Rate Bill on WhatsApp", checked: false },
       ],
       onOk: async () => {
+        if ($("print-opt-whatsapp")?.checked) {
+          await sendSaleWhatsApp(saved.id);
+        }
         await newSaleForm();
         $("sale-party-input")?.focus();
       },
@@ -850,6 +864,11 @@ $("sale-ratebill").addEventListener("click", () => {
   const id = $("sale-id").value || state.lastSavedSaleId;
   if (!id) return showToast("Save or select a sale bill first");
   printPdfsDirect([`/api/sales/${id}/pdf/rate_bill`]);
+});
+$("sale-whatsapp")?.addEventListener("click", () => {
+  const id = $("sale-id").value || state.lastSavedSaleId;
+  if (!id) return showToast("Save or select a sale bill first");
+  sendSaleWhatsApp(id);
 });
 $("sale-clear").addEventListener("click", clearSaleForm);
 $("sale-new").addEventListener("click", newSaleForm);
@@ -1662,6 +1681,80 @@ if (changePasswordForm) {
       if (cpError) {
         cpError.textContent = "Network error";
         cpError.style.display = "block";
+      }
+    }
+  });
+}
+
+const importMdbBtn = $("import-mdb-btn");
+const importMdbModal = $("import-mdb-modal");
+const importMdbForm = $("import-mdb-form");
+const importMdbCancelBtn = $("import-mdb-cancel-btn");
+const importMdbError = $("import-mdb-error");
+
+function closeImportMdbModal() {
+  if (importMdbModal) importMdbModal.classList.remove("open");
+  if (importMdbForm) importMdbForm.reset();
+  if (importMdbError) {
+    importMdbError.textContent = "";
+    importMdbError.style.display = "none";
+  }
+}
+
+if (importMdbBtn && importMdbModal) {
+  importMdbBtn.addEventListener("click", () => {
+    closeImportMdbModal();
+    importMdbModal.classList.add("open");
+    const pwdInput = $("import-dev-password");
+    if (pwdInput) pwdInput.focus();
+  });
+}
+
+if (importMdbCancelBtn) {
+  importMdbCancelBtn.addEventListener("click", closeImportMdbModal);
+}
+
+if (importMdbForm) {
+  importMdbForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (importMdbError) {
+      importMdbError.textContent = "";
+      importMdbError.style.display = "none";
+    }
+    const devPassword = $("import-dev-password")?.value || "";
+    const fileInput = $("import-mdb-file");
+    const formData = new FormData();
+    formData.append("developer_password", devPassword);
+    if (fileInput && fileInput.files && fileInput.files[0]) {
+      formData.append("file", fileInput.files[0]);
+    }
+    try {
+      const res = await fetch("/api/auth/import-mdb", {
+        method: "POST",
+        body: formData,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        if (importMdbError) {
+          importMdbError.textContent = data.detail || "Import failed";
+          importMdbError.style.display = "block";
+        }
+        return;
+      }
+      closeImportMdbModal();
+      if (typeof showToast === "function") {
+        const c = data.counts || {};
+        showToast(
+          `Imported: ${c.categories || 0} categories, ${c.items || 0} items, ${c.parties || 0} parties, ${c.sales || 0} sales, ${c.purchases || 0} purchases`
+        );
+      }
+      if (typeof loadCategories === "function") await loadCategories();
+      if (typeof loadItems === "function") await loadItems();
+      if (typeof loadParties === "function") await loadParties();
+    } catch (_) {
+      if (importMdbError) {
+        importMdbError.textContent = "Network error";
+        importMdbError.style.display = "block";
       }
     }
   });
