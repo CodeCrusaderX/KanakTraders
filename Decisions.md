@@ -74,3 +74,18 @@
   1. Create a Meta App in the Meta for Developers portal and add the **WhatsApp** product.
   2. Copy the **Temporary Access Token** (or generate a System User token) into `WHATSAPP_TOKEN` and the **Phone Number ID** into `WHATSAPP_PHONE_ID`.
   3. Add recipient test phone numbers in the **WhatsApp > API Setup** panel before sending in sandbox mode.
+
+---
+
+## 9. Microsoft Access (`TallyAcc.mdb`) Data Migration & Table Mapping
+- **Parser**: Pure-Python `access_parser` (with `mdb-export` / `pyodbc` support) so `.mdb` files import cleanly on macOS, Linux (PythonAnywhere), and Windows without requiring Microsoft Access drivers.
+- **Security**: Protected by developer password `#Jee2022` (`POST /api/auth/import-mdb` and **Account ▾ → Import Old Data**); wrong password returns `403` `"Contact Raj Consultancy Services for accessing this feature"`. `*.mdb` and `TallyAcc.mdb` are gitignored.
+- **Table Mapping** (imported in dependency order; duplicates and missing references skipped):
+  - `HeadItemCategory` → `Category` (`categories`)
+  - `HeadItem` → `Item` (`items`, linked to `Category`; `ItemInHindi` skipped)
+  - `ClientMaster` → `Party` (`parties`, with `opening_debit`, `opening_credit`, `opening_balance = opening_debit - opening_credit`)
+  - `SaleMaster` + `SaleDetails` → `Sale` + `SaleItem` (`sales`, `sale_items`)
+  - `PurMaster` + `PurDetails` → `Purchase` + `PurchaseItem` (`purchases`, `purchase_items`)
+  - `RecMaster` → `Receipt` (`receipts`)
+  - `PayMaster` → `Payment` (`payments`)
+- **Skipped Tables**: `tempcurst` and `tempitemtotal` (temporary runtime calculation tables).
