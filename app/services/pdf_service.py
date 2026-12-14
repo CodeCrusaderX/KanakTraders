@@ -195,14 +195,14 @@ def generate_report_pdf(
     report_mode: str | None = None,
     party_name: str | None = None,
 ) -> Path:
-    """Generate 1/4th A4 Sale Report or Purchase Report PDF."""
+    """Generate full A4 Sale Report or Purchase Report PDF."""
     REPORTS_DIR.mkdir(parents=True, exist_ok=True)
     filename = f"{_safe_filename(title)}.pdf"
     output_path = REPORTS_DIR / filename
 
-    pdf = _new_quarter_a4_pdf()
-    pdf.set_font("Helvetica", "B", 10)
-    pdf.cell(USABLE_W, 5.5, title.upper(), new_x="LMARGIN", new_y="NEXT", align="C")
+    pdf = _new_full_a4_pdf()
+    pdf.set_font("Helvetica", "B", 13)
+    pdf.cell(FULL_A4_USABLE_W, 7, title.upper(), new_x="LMARGIN", new_y="NEXT", align="C")
 
     mode_labels = {
         "datewise": "DateWise",
@@ -210,38 +210,38 @@ def generate_report_pdf(
         "datewisepartywise": "DateWisePartyWise",
     }
     if report_mode in mode_labels:
-        pdf.set_font("Helvetica", "B", 7)
-        pdf.cell(USABLE_W, 4, f"Report Type: {mode_labels[report_mode]}", new_x="LMARGIN", new_y="NEXT", align="C")
+        pdf.set_font("Helvetica", "B", 9)
+        pdf.cell(FULL_A4_USABLE_W, 5, f"Report Type: {mode_labels[report_mode]}", new_x="LMARGIN", new_y="NEXT", align="C")
 
     if party_name:
-        pdf.set_font("Helvetica", "", 7)
-        pdf.cell(USABLE_W, 4, f"Party: {party_name}", new_x="LMARGIN", new_y="NEXT", align="C")
+        pdf.set_font("Helvetica", "", 9)
+        pdf.cell(FULL_A4_USABLE_W, 5, f"Party: {party_name}", new_x="LMARGIN", new_y="NEXT", align="C")
 
     if date_from or date_to:
-        pdf.set_font("Helvetica", "", 7)
+        pdf.set_font("Helvetica", "", 9)
         d_from = date_from.strftime("%d-%m-%Y") if date_from else "Start"
         d_to = date_to.strftime("%d-%m-%Y") if date_to else "End"
-        pdf.cell(USABLE_W, 4, f"Period: {d_from} to {d_to}", new_x="LMARGIN", new_y="NEXT", align="C")
-    pdf.ln(1.5)
+        pdf.cell(FULL_A4_USABLE_W, 5, f"Period: {d_from} to {d_to}", new_x="LMARGIN", new_y="NEXT", align="C")
+    pdf.ln(2)
 
-    col_widths = [8.0, 17.0, 17.0, 29.0, 18.0]
+    col_widths = [14.0, 26.0, 26.0, 90.0, 34.0]
     headers = ["S.No", "Date", "Bill No", "Party", "Net Amt"]
-    pdf.set_font("Helvetica", "B", 7)
+    pdf.set_font("Helvetica", "B", 9)
     for w, h in zip(col_widths, headers):
         align = "C" if h == "S.No" else ("R" if h == "Net Amt" else "L")
-        pdf.cell(w, 4.5, h, border=1, align=align)
+        pdf.cell(w, 6, h, border=1, align=align)
     pdf.ln()
 
-    pdf.set_font("Helvetica", "", 7)
+    pdf.set_font("Helvetica", "", 8.5)
     grand_total = 0.0
     for idx, row in enumerate(rows, start=1):
         amt = float(row.net_total)
         grand_total += amt
-        pdf.cell(col_widths[0], 4.2, str(idx), border=1, align="C")
-        pdf.cell(col_widths[1], 4.2, row.bill_date.strftime("%d-%m-%y"), border=1, align="L")
-        pdf.cell(col_widths[2], 4.2, row.bill_no[:10], border=1, align="L")
-        pdf.cell(col_widths[3], 4.2, row.party_name[:18], border=1, align="L")
-        pdf.cell(col_widths[4], 4.2, f"{amt:.2f}", border=1, align="R")
+        pdf.cell(col_widths[0], 5.5, str(idx), border=1, align="C")
+        pdf.cell(col_widths[1], 5.5, row.bill_date.strftime("%d-%m-%Y"), border=1, align="L")
+        pdf.cell(col_widths[2], 5.5, row.bill_no[:14], border=1, align="L")
+        pdf.cell(col_widths[3], 5.5, row.party_name[:48], border=1, align="L")
+        pdf.cell(col_widths[4], 5.5, f"{amt:.2f}", border=1, align="R")
         pdf.ln()
 
     pdf.set_font("Helvetica", "B", 7.5)
