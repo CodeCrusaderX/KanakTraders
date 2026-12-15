@@ -77,7 +77,7 @@ def list_purchases():
         query = query.filter(Purchase.bill_date <= date.fromisoformat(date_to))
     if party_id:
         query = query.filter(Purchase.party_id == party_id)
-    if report_mode == "partywise":
+    if report_mode in ("partywise", "datewisepartywise"):
         rows = query.order_by(Purchase.party_name.asc(), Purchase.bill_date.desc(), Purchase.id.desc()).all()
     else:
         rows = query.order_by(Purchase.bill_date.desc(), Purchase.id.desc()).all()
