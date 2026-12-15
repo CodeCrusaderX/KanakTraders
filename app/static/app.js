@@ -1956,8 +1956,11 @@ async function loadAllItemStock(notify = false) {
   try {
     populateAllItemStockCategories();
     const catId = $("ais-category")?.value || "";
-    const url = catId ? `/api/reports/item-stock?category_id=${encodeURIComponent(catId)}` : "/api/reports/item-stock";
-    const data = await api(url);
+    const sortBy = $("ais-sort")?.value || "name";
+    const params = new URLSearchParams();
+    if (catId) params.set("category_id", catId);
+    if (sortBy) params.set("sort", sortBy);
+    const data = await api(`/api/reports/item-stock?${params.toString()}`);
     const tbody = $("ais-tbody");
     const groups = data.groups || [];
     if (!catId) {
@@ -2029,12 +2032,16 @@ async function loadAllItemStock(notify = false) {
 }
 
 $("ais-category")?.addEventListener("change", () => loadAllItemStock(false));
+$("ais-sort")?.addEventListener("change", () => loadAllItemStock(false));
 $("ais-view-btn")?.addEventListener("click", () => loadAllItemStock(true));
 $("ais-pdf-btn")?.addEventListener("click", async () => {
   try {
     const catId = $("ais-category")?.value || "";
-    const url = catId ? `/api/reports/item-stock/pdf?category_id=${encodeURIComponent(catId)}` : "/api/reports/item-stock/pdf";
-    const res = await api(url);
+    const sortBy = $("ais-sort")?.value || "name";
+    const params = new URLSearchParams();
+    if (catId) params.set("category_id", catId);
+    if (sortBy) params.set("sort", sortBy);
+    const res = await api(`/api/reports/item-stock/pdf?${params.toString()}`);
     window.open(res.url, "_blank");
   } catch (e) {
     showToast(e.message);

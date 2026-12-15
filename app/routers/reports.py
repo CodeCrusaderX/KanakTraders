@@ -419,15 +419,31 @@ def _parse_optional_int(val: Optional[str], field: str) -> Optional[int]:
         raise ApiError(422, f"{field} must be an integer") from exc
 
 
+def _sort_item_stock(data: dict, sort_by: str) -> dict:
+    if sort_by in ("high_to_low", "low_to_high"):
+        rev = sort_by == "high_to_low"
+        data["rows"] = sorted(data.get("rows", []), key=lambda r: float(r.get("current_stock", 0)), reverse=rev)
+        for grp in data.get("groups", []):
+            grp["items"] = sorted(grp.get("items", []), key=lambda r: float(r.get("current_stock", 0)), reverse=rev)
+        data["groups"] = sorted(
+            data.get("groups", []),
+            key=lambda g: float(g.get("subtotal", {}).get("current_stock", 0)),
+            reverse=rev,
+        )
+    return data
+
+
 @bp.get("/item-stock")
 def get_item_stock():
     category_id = _parse_optional_int(request.args.get("category_id"), "category_id")
-    return jsonify(_build_all_item_stock_data(category_id))
+    sort_by = request.args.get("sort", "name")
+    return jsonify(_sort_item_stock(_build_all_item_stock_data(category_id), sort_by))
 
 
 @bp.get("/item-stock/pdf")
 def get_item_stock_pdf():
     category_id = _parse_optional_int(request.args.get("category_id"), "category_id")
-    data = _build_all_item_stock_data(category_id)
+    sort_by = request.args.get("sort", "name")
+    data = _sort_item_stock(_build_all_item_stock_data(category_id), sort_by)
     pdf_path = generate_all_item_stock_pdf(data)
     return jsonify({"filename": pdf_path.name, "url": f"/api/reports/{pdf_path.name}"})
