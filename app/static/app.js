@@ -2092,7 +2092,7 @@ document.addEventListener("DOMContentLoaded", () => {
   attachSearchableDropdown($("is-item-input"), () => state.items.map((i) => ({ label: i.item_name, data: i })));
 });
 
-function attachBillNoLookup(inputId, idFieldId, apiPath, fillFn) {
+function attachBillNoLookup(inputId, idFieldId, apiPath, fillFn, fieldKey = "bill_no") {
   const input = $(inputId);
   if (!input) return;
 
@@ -2102,12 +2102,12 @@ function attachBillNoLookup(inputId, idFieldId, apiPath, fillFn) {
     try {
       const rows = await api(`${apiPath}?q=${encodeURIComponent(billNo)}`);
       const match = (rows || []).find(
-        (r) => (r.bill_no || "").trim().toLowerCase() === billNo.toLowerCase()
+        (r) => String(r[fieldKey] || "").trim().toLowerCase() === billNo.toLowerCase()
       );
       if (match) {
         if ($(idFieldId)?.value !== String(match.id)) {
           fillFn(match);
-          showToast(`Loaded bill ${match.bill_no}`);
+          showToast(`Loaded #${match[fieldKey]}`);
         }
         return true;
       }
@@ -2138,8 +2138,10 @@ function attachBillNoLookup(inputId, idFieldId, apiPath, fillFn) {
   });
 }
 
-attachBillNoLookup("sale-bill-no", "sale-id", "/api/sales", fillSaleForm);
-attachBillNoLookup("pur-bill-no", "pur-id", "/api/purchases", fillPurchaseForm);
+attachBillNoLookup("sale-bill-no", "sale-id", "/api/sales", fillSaleForm, "bill_no");
+attachBillNoLookup("pur-bill-no", "pur-id", "/api/purchases", fillPurchaseForm, "bill_no");
+attachBillNoLookup("rec-no", "rec-id", "/api/receipts", fillReceiptForm, "receipt_no");
+attachBillNoLookup("pay-no", "pay-id", "/api/payments", fillPaymentForm, "payment_no");
 
 // Refresh auto-numbered Bill/Purchase/Receipt/Payment numbers whenever navigating or after login
 document.querySelectorAll(".nav-dropdown-item").forEach((btn) => {
