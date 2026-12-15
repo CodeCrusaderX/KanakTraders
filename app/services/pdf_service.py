@@ -202,7 +202,7 @@ def generate_report_pdf(
 
     pdf = _new_full_a4_pdf()
     pdf.set_font("Helvetica", "B", 13)
-    pdf.cell(FULL_A4_USABLE_W, 7, title.upper(), new_x="LMARGIN", new_y="NEXT", align="C")
+    pdf.cell(190.0, 7, title.upper(), new_x="LMARGIN", new_y="NEXT", align="C")
 
     mode_labels = {
         "datewise": "DateWise",
@@ -211,17 +211,17 @@ def generate_report_pdf(
     }
     if report_mode in mode_labels:
         pdf.set_font("Helvetica", "B", 9)
-        pdf.cell(FULL_A4_USABLE_W, 5, f"Report Type: {mode_labels[report_mode]}", new_x="LMARGIN", new_y="NEXT", align="C")
+        pdf.cell(190.0, 5, f"Report Type: {mode_labels[report_mode]}", new_x="LMARGIN", new_y="NEXT", align="C")
 
     if party_name:
         pdf.set_font("Helvetica", "", 9)
-        pdf.cell(FULL_A4_USABLE_W, 5, f"Party: {party_name}", new_x="LMARGIN", new_y="NEXT", align="C")
+        pdf.cell(190.0, 5, f"Party: {party_name}", new_x="LMARGIN", new_y="NEXT", align="C")
 
     if date_from or date_to:
         pdf.set_font("Helvetica", "", 9)
         d_from = date_from.strftime("%d-%m-%Y") if date_from else "Start"
         d_to = date_to.strftime("%d-%m-%Y") if date_to else "End"
-        pdf.cell(FULL_A4_USABLE_W, 5, f"Period: {d_from} to {d_to}", new_x="LMARGIN", new_y="NEXT", align="C")
+        pdf.cell(190.0, 5, f"Period: {d_from} to {d_to}", new_x="LMARGIN", new_y="NEXT", align="C")
     pdf.ln(2)
 
     col_widths = [14.0, 26.0, 26.0, 90.0, 34.0]
