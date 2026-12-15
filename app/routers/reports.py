@@ -356,14 +356,24 @@ def get_party_statement_pdf():
     return jsonify({"filename": pdf_path.name, "url": f"/api/reports/{pdf_path.name}"})
 
 
+def _sort_party_balances(data: dict, sort_by: str) -> dict:
+    if sort_by == "high_to_low":
+        data["rows"] = sorted(data["rows"], key=lambda r: float(r.get("current_balance", 0)), reverse=True)
+    elif sort_by == "low_to_high":
+        data["rows"] = sorted(data["rows"], key=lambda r: float(r.get("current_balance", 0)))
+    return data
+
+
 @bp.get("/party-balances")
 def get_party_balances():
-    return jsonify(_build_all_party_balances_data())
+    sort_by = request.args.get("sort", "name")
+    return jsonify(_sort_party_balances(_build_all_party_balances_data(), sort_by))
 
 
 @bp.get("/party-balances/pdf")
 def get_party_balances_pdf():
-    data = _build_all_party_balances_data()
+    sort_by = request.args.get("sort", "name")
+    data = _sort_party_balances(_build_all_party_balances_data(), sort_by)
     pdf_path = generate_all_party_balance_pdf(data)
     return jsonify({"filename": pdf_path.name, "url": f"/api/reports/{pdf_path.name}"})
 

@@ -682,7 +682,12 @@
     <!-- 10. ALL PARTY BALANCE -->
     <section id="view-all-party-balance" class="view-panel">
       <div class="panel-title">All Party Balance</div>
-      <div class="action-bar" style="margin-top:0; margin-bottom:10px;">
+      <div class="action-bar" style="margin-top:0; margin-bottom:10px; display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+        <select id="apb-sort" style="height:34px; padding:0 8px; border:1px solid var(--border); border-radius:4px;">
+          <option value="name">Sort: Name (A - Z)</option>
+          <option value="high_to_low">Balance: High to Low</option>
+          <option value="low_to_high">Balance: Low to High</option>
+        </select>
         <button type="button" class="btn-action" id="apb-view-btn">Refresh</button>
         <button type="button" class="btn-action" id="apb-pdf-btn">Print PDF</button>
       </div>

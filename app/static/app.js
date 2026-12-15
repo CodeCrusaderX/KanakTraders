@@ -1847,7 +1847,8 @@ $("ps-pdf-btn")?.addEventListener("click", async () => {
 // All Party Balance
 async function loadAllPartyBalance(notify = false) {
   try {
-    const data = await api("/api/reports/party-balances");
+    const sortBy = $("apb-sort")?.value || "name";
+    const data = await api(`/api/reports/party-balances?sort=${encodeURIComponent(sortBy)}`);
     const tbody = $("apb-tbody");
     tbody.innerHTML = data.rows
       .map(
@@ -1876,10 +1877,12 @@ async function loadAllPartyBalance(notify = false) {
   }
 }
 
+$("apb-sort")?.addEventListener("change", () => loadAllPartyBalance(false));
 $("apb-view-btn")?.addEventListener("click", () => loadAllPartyBalance(true));
 $("apb-pdf-btn")?.addEventListener("click", async () => {
   try {
-    const res = await api("/api/reports/party-balances/pdf");
+    const sortBy = $("apb-sort")?.value || "name";
+    const res = await api(`/api/reports/party-balances/pdf?sort=${encodeURIComponent(sortBy)}`);
     window.open(res.url, "_blank");
   } catch (e) {
     showToast(e.message);
