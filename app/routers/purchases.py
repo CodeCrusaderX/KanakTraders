@@ -77,7 +77,10 @@ def list_purchases():
         query = query.filter(Purchase.bill_date <= date.fromisoformat(date_to))
     if party_id:
         query = query.filter(Purchase.party_id == party_id)
-    rows = query.order_by(Purchase.bill_date.desc(), Purchase.id.desc()).all()
+    if report_mode == "partywise":
+        rows = query.order_by(Purchase.party_name.asc(), Purchase.bill_date.desc(), Purchase.id.desc()).all()
+    else:
+        rows = query.order_by(Purchase.bill_date.desc(), Purchase.id.desc()).all()
     return jsonify([PurchaseOut.model_validate(r).model_dump(mode="json") for r in rows])
 
 

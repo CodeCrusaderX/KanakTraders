@@ -85,7 +85,10 @@ def list_sales():
         query = query.filter(Sale.bill_date <= date.fromisoformat(date_to))
     if party_id:
         query = query.filter(Sale.party_id == party_id)
-    rows = query.order_by(Sale.bill_date.desc(), Sale.id.desc()).all()
+    if report_mode == "partywise":
+        rows = query.order_by(Sale.party_name.asc(), Sale.bill_date.desc(), Sale.id.desc()).all()
+    else:
+        rows = query.order_by(Sale.bill_date.desc(), Sale.id.desc()).all()
     return jsonify([SaleOut.model_validate(r).model_dump(mode="json") for r in rows])
 
 
