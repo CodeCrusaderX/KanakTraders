@@ -123,7 +123,10 @@ def download_sale_report_pdf():
         query = query.filter(Sale.party_id == party_id)
         party_obj = db.query(Party).filter(Party.id == party_id).first()
         party_name = party_obj.name if party_obj else None
-    rows = query.order_by(Sale.bill_date.asc(), Sale.id.asc()).all()
+    if report_mode in ("partywise", "datewisepartywise"):
+        rows = query.order_by(Sale.party_name.asc(), Sale.bill_date.desc(), Sale.id.desc()).all()
+    else:
+        rows = query.order_by(Sale.bill_date.desc(), Sale.id.desc()).all()
     pdf_path = generate_report_pdf(
         "Sale Report",
         rows,
