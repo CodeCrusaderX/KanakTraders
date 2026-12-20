@@ -83,6 +83,7 @@ document.querySelectorAll(".nav-btn").forEach((btn) => {
     document.querySelectorAll(".view-panel").forEach((p) => p.classList.remove("active"));
     btn.classList.add("active");
     $(`view-${btn.dataset.view}`).classList.add("active");
+    if (btn.dataset.view === "whatsapp-inbox") loadWhatsAppInbox();
   });
 });
 
@@ -2157,3 +2158,79 @@ attachBillNoLookup("pay-no", "pay-id", "/api/payments", fillPaymentForm, "paymen
 document.querySelectorAll(".nav-dropdown-item").forEach((btn) => {
   btn.addEventListener("click", () => setTimeout(loadNextBillNumbers, 50));
 });
+
+
+// WhatsApp Inbox
+let _waCurrentMobile = null;
+
+function _esc(text) {
+  return String(text ?? "").replace(/[&<>"']/g, (c) => (
+    { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+async function refreshWhatsAppUnreadBadge() {
+  try {
+    const data = await api("/api/whatsapp/inbox-unread-count");
+    const badge = $("wa-unread-badge");
+    if (badge) badge.textContent = data.unread ? `(${data.unread})` : "";
+  } catch (e) { /* badge is best-effort */ }
+}
+
+async function loadWhatsAppInbox() {
+  try {
+    const conversations = await api("/api/whatsapp/inbox");
+    const tbody = $("wa-conversations-tbody");
+    tbody.innerHTML = conversations.length ? "" :
+      '<tr><td colspan="3">No WhatsApp replies yet. Customer replies to bills will appear here.</td></tr>';
+    conversations.forEach((conv) => {
+      const tr = document.createElement("tr");
+      tr.style.cursor = "pointer";
+      if (conv.unread) tr.style.fontWeight = "700";
+      tr.innerHTML = `<td>${_esc(conv.party_name || conv.mobile)}<br><small>${_esc(conv.mobile)}</small></td>` +
+        `<td>${conv.last_direction === "out" ? "You: " : ""}${_esc(conv.last_body)}</td>` +
+        `<td>${conv.unread || ""}</td>`;
+      tr.addEventListener("click", () => openWhatsAppThread(conv.mobile));
+      tbody.appendChild(tr);
+    });
+    refreshWhatsAppUnreadBadge();
+  } catch (e) { showToast(e.message); }
+}
+
+async function openWhatsAppThread(mobile) {
+  _waCurrentMobile = mobile;
+  try {
+    const thread = await api(`/api/whatsapp/inbox/${encodeURIComponent(mobile)}`);
+    $("wa-thread-title").textContent =
+      `${thread.party_name || "Unknown party"} (${thread.mobile})`;
+    $("wa-thread").innerHTML = thread.messages.map((m) =>
+      `<div style="align-self:${m.direction === "out" ? "flex-end" : "flex-start"};` +
+      `background:${m.direction === "out" ? "#dcf8c6" : "#f1f1f1"};color:#111;` +
+      `border-radius:8px;padding:6px 10px;max-width:80%;">${_esc(m.body)}` +
+      `<div style="font-size:10px;opacity:.6;">${_esc((m.created_at || "").replace("T", " ").slice(0, 16))}</div></div>`
+    ).join("") || "<div>No messages</div>";
+    $("wa-thread").scrollTop = $("wa-thread").scrollHeight;
+    $("wa-window-note").textContent = thread.window_open
+      ? "Reply window open (customer messaged within 24 hours)."
+      : "Reply window closed: customer last messaged over 24 hours ago, only template messages can be sent.";
+    $("wa-reply-input").disabled = !thread.window_open;
+    $("wa-reply-send").disabled = !thread.window_open;
+    loadWhatsAppInbox();
+  } catch (e) { showToast(e.message); }
+}
+
+$("wa-inbox-refresh")?.addEventListener("click", loadWhatsAppInbox);
+$("wa-reply-send")?.addEventListener("click", async () => {
+  const text = $("wa-reply-input").value.trim();
+  if (!_waCurrentMobile || !text) return;
+  try {
+    await api(`/api/whatsapp/inbox/${encodeURIComponent(_waCurrentMobile)}/reply`, {
+      method: "POST", body: JSON.stringify({ text }),
+    });
+    $("wa-reply-input").value = "";
+    openWhatsAppThread(_waCurrentMobile);
+  } catch (e) { showToast(e.message); }
+});
+$("wa-reply-input")?.addEventListener("keydown", (e) => {
+  if (e.key === "Enter") $("wa-reply-send").click();
+});
+refreshWhatsAppUnreadBadge();

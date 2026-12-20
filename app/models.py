@@ -210,3 +210,20 @@ class WhatsAppOutbox(Base):
     attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), onupdate=func.now())
+
+
+class WhatsAppMessage(Base):
+    """Inbound customer replies and outbound inbox replies (WhatsApp inbox)."""
+
+    __tablename__ = "whatsapp_messages"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    wa_message_id: Mapped[str | None] = mapped_column(String(120), nullable=True, unique=True, index=True)
+    direction: Mapped[str] = mapped_column(String(10), nullable=False, index=True)  # in | out
+    mobile: Mapped[str] = mapped_column(String(20), nullable=False, index=True)
+    party_id: Mapped[int | None] = mapped_column(Integer, ForeignKey("parties.id", ondelete="SET NULL"), nullable=True)
+    party_name: Mapped[str] = mapped_column(String(150), nullable=False, default="")
+    msg_type: Mapped[str] = mapped_column(String(32), nullable=False, default="text")
+    body: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    is_read: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())

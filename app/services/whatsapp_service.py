@@ -193,3 +193,17 @@ def send_rate_bill_pdf(to_mobile: str, pdf_path: Path, bill_no: str,
         template_name_for("sale"),
         [party_name or "Customer", str(bill_no), amount or "-"],
     )
+
+
+def send_text_message(to_mobile: str, text: str) -> dict:
+    """Free-form text reply. Meta only delivers this inside the 24-hour
+    customer service window opened by the customer's last message."""
+    token, phone_id = _config()
+    normalized_to = normalize_mobile(to_mobile)
+    message_id = _post_message(token, phone_id, {
+        "messaging_product": "whatsapp",
+        "to": normalized_to,
+        "type": "text",
+        "text": {"body": text},
+    })
+    return {"ok": True, "to": normalized_to, "message_id": message_id}
