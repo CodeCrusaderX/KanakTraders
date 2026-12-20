@@ -86,6 +86,7 @@ def _ensure_columns() -> None:
             ("opening_debit", "NUMERIC(12, 2) NOT NULL DEFAULT 0.00"),
             ("opening_credit", "NUMERIC(12, 2) NOT NULL DEFAULT 0.00"),
             ("remark", "VARCHAR(255) NOT NULL DEFAULT ''"),
+            ("whatsapp_opt_in", "BOOLEAN NOT NULL DEFAULT 1"),
         ],
         "sales": [
             ("party_city", "VARCHAR(120) NOT NULL DEFAULT ''"),

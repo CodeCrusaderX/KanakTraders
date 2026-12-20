@@ -12,6 +12,7 @@ from app.models import Party, Payment
 from app.routers._helpers import ApiError, get_db_session, validate_body
 from app.schemas import PaymentCreate, PaymentOut, PaymentUpdate
 from app.services.pdf_service import generate_voucher_pdf
+from app.services.whatsapp_notify import outbox_to_dict, queue_document
 
 from app.utils import next_sequential_no
 
@@ -72,7 +73,10 @@ def create_payment():
     except IntegrityError as exc:
         db.rollback()
         raise ApiError(409, f"Payment No '{data['payment_no']}' already exists") from exc
-    return jsonify(PaymentOut.model_validate(row).model_dump(mode="json")), 201
+    outbox = queue_document(db, "payment", row.id)
+    body = PaymentOut.model_validate(row).model_dump(mode="json")
+    body["whatsapp"] = outbox_to_dict(outbox)
+    return jsonify(body), 201
 
 
 @bp.put("/<int:payment_id>")
@@ -125,3 +129,18 @@ def download_payment_pdf(payment_id: int):
         as_attachment=True,
         download_name=pdf_path.name,
     )
+
+
+@bp.post("/<int:payment_id>/send-whatsapp")
+def send_payment_whatsapp(payment_id: int):
+    db = get_db_session()
+    row = db.query(Payment).filter(Payment.id == payment_id).first()
+    if not row:
+        raise ApiError(404, "Payment not found")
+    party = db.get(Party, row.party_id)
+    if not party or not (party.mobile or "").strip():
+        raise ApiError(400, "Party mobile number is missing")
+    outbox = queue_document(db, "payment", payment_id, force=True)
+    result = outbox_to_dict(outbox)
+    result.update({"ok": outbox.status in ("pending", "sent", "delivered", "read"), "to": outbox.mobile})
+    return result
