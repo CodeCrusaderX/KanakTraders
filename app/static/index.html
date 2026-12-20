@@ -57,6 +57,7 @@
           <button type="button" class="nav-btn" data-view="all-party-balance">All Party Balance</button>
           <button type="button" class="nav-btn" data-view="item-statement">Item Statement</button>
           <button type="button" class="nav-btn" data-view="all-item-stock">All Item Stock</button>
+          <button type="button" class="nav-btn" data-view="whatsapp-inbox">WhatsApp Inbox <span id="wa-unread-badge"></span></button>
         </div>
       </div>
       <div class="nav-dropdown">
@@ -787,6 +788,32 @@
           </thead>
           <tbody id="ais-tbody"></tbody>
         </table>
+      </div>
+    </section>
+
+    <section id="view-whatsapp-inbox" class="view-panel">
+      <div class="panel-title">WhatsApp Inbox</div>
+      <div class="split-layout">
+        <div>
+          <div class="action-bar" style="margin-top:0; margin-bottom:10px;">
+            <button type="button" class="btn-action" id="wa-inbox-refresh">Refresh</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Party / Number</th><th>Last Message</th><th>Unread</th></tr></thead>
+              <tbody id="wa-conversations-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+        <div>
+          <div id="wa-thread-title" style="font-weight:600; margin-bottom:8px;">Select a conversation</div>
+          <div id="wa-thread" style="border:1px solid var(--border); border-radius:4px; padding:10px; min-height:220px; max-height:420px; overflow-y:auto; display:flex; flex-direction:column; gap:8px;"></div>
+          <div id="wa-window-note" style="font-size:12px; margin:8px 0;"></div>
+          <div style="display:flex; gap:8px;">
+            <input type="text" id="wa-reply-input" placeholder="Type a reply..." style="flex:1;" />
+            <button type="button" class="btn-action btn-success" id="wa-reply-send">Send</button>
+          </div>
+        </div>
       </div>
     </section>
   </main>

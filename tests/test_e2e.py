@@ -681,3 +681,52 @@ def test_import_mdb_developer_password_check(client):
     )
     assert res.status_code == 403
     assert res.get_json()["detail"] == "Contact Raj Consultancy Services for accessing this feature"
+
+
+def test_whatsapp_inbox_inbound_reply_and_opt_out(client, monkeypatch):
+    client.post("/api/parties", json={"party_name": "Inbox Test Party", "mobile": "9812345678"})
+    # Inbound customer reply arrives via webhook (twice: Meta retry must dedupe)
+    payload = {"entry": [{"changes": [{"value": {
+        "contacts": [{"wa_id": "919812345678", "profile": {"name": "Inbox Test Party"}}],
+        "messages": [{"id": "wamid.in.1", "from": "919812345678", "type": "text",
+                      "text": {"body": "Bill mil gaya, kal payment kar dunga"}}],
+    }}]}]}
+    assert client.post("/api/whatsapp/webhook", json=payload).status_code == 200
+    assert client.post("/api/whatsapp/webhook", json=payload).status_code == 200
+
+    conversations = client.get("/api/whatsapp/inbox").get_json()
+    conv = next(c for c in conversations if c["mobile"] == "919812345678")
+    assert conv["party_name"] == "Inbox Test Party"
+    assert conv["unread"] == 1
+    assert client.get("/api/whatsapp/inbox-unread-count").get_json()["unread"] >= 1
+
+    thread = client.get("/api/whatsapp/inbox/919812345678").get_json()
+    assert thread["window_open"] is True
+    assert len([m for m in thread["messages"] if m["direction"] == "in"]) == 1
+
+    # Reply from the software (mocked Meta send)
+    import requests
+
+    class DummyResp:
+        status_code = 200
+        ok = True
+        text = "{}"
+        def json(self):
+            return {"messages": [{"id": "wamid.out.1"}]}
+
+    monkeypatch.setenv("WHATSAPP_TOKEN", "test-token")
+    monkeypatch.setenv("WHATSAPP_PHONE_ID", "123456789")
+    monkeypatch.setattr(requests, "post", lambda *a, **k: DummyResp())
+    reply = client.post("/api/whatsapp/inbox/919812345678/reply",
+                        json={"text": "Dhanyavaad, koi dikkat ho to batayein"})
+    assert reply.status_code == 200, reply.get_json()
+    assert reply.get_json()["direction"] == "out"
+
+    # STOP opts the party out of automatic WhatsApp documents
+    stop = {"entry": [{"changes": [{"value": {"messages": [
+        {"id": "wamid.in.2", "from": "919812345678", "type": "text",
+         "text": {"body": "STOP"}}]}}]}]}
+    assert client.post("/api/whatsapp/webhook", json=stop).status_code == 200
+    parties = client.get("/api/parties").get_json()
+    party = next(p for p in parties if p["party_name"] == "Inbox Test Party")
+    assert party["whatsapp_opt_in"] is False
