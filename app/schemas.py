@@ -91,6 +91,7 @@ class PartyBase(BaseModel):
     opening_balance: Decimal = Field(default=Decimal("0.00"))
     party_type: str = Field(default="Customer", min_length=1, max_length=32)
     remark: str = Field(default="", max_length=255)
+    whatsapp_opt_in: bool = Field(default=True)
 
     @field_validator("party_name", "party_type")
     @classmethod

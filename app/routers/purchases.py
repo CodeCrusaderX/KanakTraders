@@ -14,6 +14,7 @@ from app.models import Item, Party, Purchase, PurchaseItem
 from app.routers._helpers import ApiError, get_db_session, validate_body
 from app.schemas import PurchaseCreate, PurchaseOut, PurchaseUpdate
 from app.services.pdf_service import generate_purchase_pdf, generate_report_pdf
+from app.services.whatsapp_notify import outbox_to_dict, queue_document
 
 from app.utils import next_sequential_no
 
@@ -189,7 +190,10 @@ def create_purchase():
         db.rollback()
         raise ApiError(409, f"Bill No '{bill_no}' already exists") from exc
     created = db.query(Purchase).options(joinedload(Purchase.items)).filter(Purchase.id == purchase.id).first()
-    return jsonify(PurchaseOut.model_validate(created).model_dump(mode="json")), 201
+    outbox = queue_document(db, "purchase", created.id)
+    body = PurchaseOut.model_validate(created).model_dump(mode="json")
+    body["whatsapp"] = outbox_to_dict(outbox)
+    return jsonify(body), 201
 
 
 @bp.put("/<int:purchase_id>")
@@ -254,6 +258,21 @@ def download_purchase_pdf(purchase_id: int):
         as_attachment=False,
         download_name=pdf_path.name,
     )
+
+
+@bp.post("/<int:purchase_id>/send-whatsapp")
+def send_purchase_whatsapp(purchase_id: int):
+    db = get_db_session()
+    purchase = db.query(Purchase).filter(Purchase.id == purchase_id).first()
+    if not purchase:
+        raise ApiError(404, "Purchase bill not found")
+    if not (purchase.party_mobile or "").strip():
+        raise ApiError(400, "Party mobile number is missing on this purchase bill")
+    outbox = queue_document(db, "purchase", purchase_id, force=True)
+    result = outbox_to_dict(outbox)
+    result.update({"ok": outbox.status in ("pending", "sent", "delivered", "read"),
+                   "bill_no": purchase.bill_no, "to": outbox.mobile})
+    return result
 
 
 @bp.get("/next-bill-no")

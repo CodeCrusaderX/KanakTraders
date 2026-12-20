@@ -818,13 +818,13 @@ $("sale-save").addEventListener("click", async () => {
     const saved = await api("/api/sales", { method: "POST", body: JSON.stringify(getSalePayload()) });
     state.lastSavedSaleId = saved.id;
     fillSaleForm(saved);
-    showToast("Sale saved");
+    showToast(saved.whatsapp ? `Sale saved. WhatsApp: ${saved.whatsapp.status}` : "Sale saved");
     openPrintChecklistModal({
       title: "Do you want to print D.Challan or Rate Bill?",
       options: [
         { id: "print-opt-dchallan", label: "D.Challan", url: `/api/sales/${saved.id}/pdf/d_challan`, checked: true },
         { id: "print-opt-ratebill", label: "Rate Bill", url: `/api/sales/${saved.id}/pdf/rate_bill`, checked: true },
-        { id: "print-opt-whatsapp", label: "Send Rate Bill on WhatsApp", checked: false },
+        { id: "print-opt-whatsapp", label: "Resend Rate Bill on WhatsApp (already sent automatically)", checked: false },
       ],
       onOk: async () => {
         if ($("print-opt-whatsapp")?.checked) {

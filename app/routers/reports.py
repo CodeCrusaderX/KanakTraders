@@ -38,8 +38,10 @@ def _build_party_statement_data(
     party_id: int,
     from_date: Optional[date],
     to_date: Optional[date],
+    db=None,
 ) -> dict[str, Any]:
-    db = get_db()
+    if db is None:
+        db = get_db()
     party = db.get(Party, party_id)
     if not party:
         raise ApiError(404, "Party not found")

@@ -9,7 +9,7 @@ from pathlib import Path
 from flask import Flask, g, jsonify, request, send_file, send_from_directory, session
 
 from app.db import REPORTS_DIR, init_tables
-from app.routers import auth, categories, items, parties, payments, purchases, receipts, reports, sales
+from app.routers import auth, categories, items, parties, payments, purchases, receipts, reports, sales, whatsapp
 from app.routers._helpers import ApiError
 
 if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
@@ -36,11 +36,12 @@ app.register_blueprint(purchases.bp)
 app.register_blueprint(receipts.bp)
 app.register_blueprint(payments.bp)
 app.register_blueprint(reports.bp)
+app.register_blueprint(whatsapp.bp)
 
 
 @app.before_request
 def require_auth():
-    if request.path.startswith("/api/") and request.path not in ("/api/health", "/api/auth/login"):
+    if request.path.startswith("/api/") and request.path not in ("/api/health", "/api/auth/login", "/api/whatsapp/webhook"):
         if not session.get("user"):
             return jsonify({"detail": "Authentication required"}), 401
 

@@ -14,11 +14,7 @@ from app.models import Item, Party, Sale, SaleItem
 from app.routers._helpers import ApiError, get_db_session, validate_body
 from app.schemas import SaleCreate, SaleOut, SaleUpdate
 from app.services.pdf_service import generate_report_pdf, generate_sale_pdf
-from app.services.whatsapp_service import (
-    WhatsAppApiError,
-    WhatsAppConfigError,
-    send_rate_bill_pdf,
-)
+from app.services.whatsapp_notify import outbox_to_dict, queue_document
 
 from app.utils import next_sequential_no
 
@@ -201,7 +197,10 @@ def create_sale():
         db.rollback()
         raise ApiError(409, f"Bill No '{bill_no}' already exists") from exc
     created = db.query(Sale).options(joinedload(Sale.items)).filter(Sale.id == sale.id).first()
-    return jsonify(SaleOut.model_validate(created).model_dump(mode="json")), 201
+    outbox = queue_document(db, "sale", created.id)
+    body = SaleOut.model_validate(created).model_dump(mode="json")
+    body["whatsapp"] = outbox_to_dict(outbox)
+    return jsonify(body), 201
 
 
 @bp.put("/<int:sale_id>")
@@ -296,32 +295,18 @@ def download_sale_pdf(sale_id: int, mode: str):
 
 @bp.post("/<int:sale_id>/send-whatsapp")
 def send_sale_whatsapp(sale_id: int):
+    """Manual (re)send of the Rate Bill on WhatsApp via the outbox."""
     db = get_db_session()
-    sale = db.query(Sale).options(joinedload(Sale.items)).filter(Sale.id == sale_id).first()
+    sale = db.query(Sale).filter(Sale.id == sale_id).first()
     if not sale:
         raise ApiError(404, "Sale bill not found")
     if not (sale.party_mobile or "").strip():
         raise ApiError(400, "Party mobile number is missing on this sale bill")
-
-    old_balance = _compute_old_balance(db, sale)
-    pdf_path = generate_sale_pdf(sale, "rate_bill", old_balance=old_balance)
-
-    try:
-        result = send_rate_bill_pdf(sale.party_mobile, pdf_path, str(sale.bill_no))
-    except (WhatsAppConfigError, ValueError) as exc:
-        raise ApiError(400, str(exc)) from exc
-    except WhatsAppApiError as exc:
-        raise ApiError(502, str(exc)) from exc
-    except Exception as exc:
-        raise ApiError(502, f"Failed to send WhatsApp message: {exc}") from exc
-
-    return {
-        "ok": True,
-        "bill_no": sale.bill_no,
-        "to": result["to"],
-        "media_id": result.get("media_id"),
-        "message_id": result.get("message_id"),
-    }
+    outbox = queue_document(db, "sale", sale_id, force=True)
+    result = outbox_to_dict(outbox)
+    result.update({"ok": outbox.status in ("pending", "sent", "delivered", "read"),
+                   "bill_no": sale.bill_no, "to": outbox.mobile})
+    return result
 
 
 @bp.get("/next-bill-no")

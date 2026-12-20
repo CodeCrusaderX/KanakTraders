@@ -12,6 +12,7 @@ from app.models import Party, Receipt
 from app.routers._helpers import ApiError, get_db_session, validate_body
 from app.schemas import ReceiptCreate, ReceiptOut, ReceiptUpdate
 from app.services.pdf_service import generate_voucher_pdf
+from app.services.whatsapp_notify import outbox_to_dict, queue_document
 
 from app.utils import next_sequential_no
 
@@ -72,7 +73,10 @@ def create_receipt():
     except IntegrityError as exc:
         db.rollback()
         raise ApiError(409, f"Receipt No '{data['receipt_no']}' already exists") from exc
-    return jsonify(ReceiptOut.model_validate(row).model_dump(mode="json")), 201
+    outbox = queue_document(db, "receipt", row.id)
+    body = ReceiptOut.model_validate(row).model_dump(mode="json")
+    body["whatsapp"] = outbox_to_dict(outbox)
+    return jsonify(body), 201
 
 
 @bp.put("/<int:receipt_id>")
@@ -125,3 +129,18 @@ def download_receipt_pdf(receipt_id: int):
         as_attachment=True,
         download_name=pdf_path.name,
     )
+
+
+@bp.post("/<int:receipt_id>/send-whatsapp")
+def send_receipt_whatsapp(receipt_id: int):
+    db = get_db_session()
+    row = db.query(Receipt).filter(Receipt.id == receipt_id).first()
+    if not row:
+        raise ApiError(404, "Receipt not found")
+    party = db.get(Party, row.party_id)
+    if not party or not (party.mobile or "").strip():
+        raise ApiError(400, "Party mobile number is missing")
+    outbox = queue_document(db, "receipt", receipt_id, force=True)
+    result = outbox_to_dict(outbox)
+    result.update({"ok": outbox.status in ("pending", "sent", "delivered", "read"), "to": outbox.mobile})
+    return result

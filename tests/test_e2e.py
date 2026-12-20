@@ -155,13 +155,13 @@ def test_sale_crud_and_pdfs(client):
     r_dc = client.get(f"/api/sales/{sale['id']}/pdf/delivery_challan")
     assert r_dc.status_code == 200
     assert r_dc.headers["content-type"] == "application/pdf"
-    assert (REPORTS_DIR / "Delivery_Challan_KT-0001.pdf").exists()
+    assert (REPORTS_DIR / "D_Challan_KT-0001.pdf").exists()
 
     # Challan Rate PDF (with rates & totals)
     r_cr = client.get(f"/api/sales/{sale['id']}/pdf/challan_rate")
     assert r_cr.status_code == 200
     assert r_cr.headers["content-type"] == "application/pdf"
-    assert (REPORTS_DIR / "Challan_Rate_KT-0001.pdf").exists()
+    assert (REPORTS_DIR / "Rate_Bill_KT-0001.pdf").exists()
 
 
 def test_phase2_alphabetical_lists_and_new_fields(client):
@@ -588,16 +588,18 @@ def test_sale_send_whatsapp_rate_bill(client, monkeypatch):
     res_no_mobile = client.post(f"/api/sales/{sale_no_mobile['id']}/send-whatsapp")
     assert res_no_mobile.status_code == 400
 
-    # 2. Missing config -> 400
+    # 2. Missing config -> recorded as skipped in the outbox, billing unaffected
     monkeypatch.delenv("WHATSAPP_TOKEN", raising=False)
     monkeypatch.delenv("WHATSAPP_PHONE_ID", raising=False)
     res_no_cfg = client.post(f"/api/sales/{sale_with_mobile['id']}/send-whatsapp")
-    assert res_no_cfg.status_code == 400
+    assert res_no_cfg.status_code == 200
+    assert res_no_cfg.get_json()["status"] == "skipped"
 
     # 3. Mocked Meta Media + Messages API success -> 200
     monkeypatch.setenv("WHATSAPP_TOKEN", "test-token")
     monkeypatch.setenv("WHATSAPP_PHONE_ID", "123456789")
     monkeypatch.setenv("WHATSAPP_COUNTRY_CODE", "91")
+    monkeypatch.setenv("WHATSAPP_SEND_SYNC", "1")
 
     calls = []
 
@@ -633,8 +635,43 @@ def test_sale_send_whatsapp_rate_bill(client, monkeypatch):
     assert len(calls) == 2
     assert calls[0]["url"] == "https://graph.facebook.com/v21.0/123456789/media"
     assert calls[1]["url"] == "https://graph.facebook.com/v21.0/123456789/messages"
-    assert calls[1]["json"]["document"]["id"] == "media-abc-123"
-    assert calls[1]["json"]["document"]["caption"] == "Rate Bill #WA-101"
+    # Template message with the PDF as document header (works outside 24h window)
+    template = calls[1]["json"]["template"]
+    assert calls[1]["json"]["type"] == "template"
+    assert template["name"] == "sale_bill"
+    header = template["components"][0]["parameters"][0]
+    assert header["document"]["id"] == "media-abc-123"
+    body_params = [p["text"] for p in template["components"][1]["parameters"]]
+    assert body_params[1] == "WA-101"
+
+    # 4. Automatic send on bill creation + outbox + webhook delivery status
+    calls.clear()
+    auto_res = client.post(
+        "/api/sales",
+        json={
+            "bill_no": "WA-103",
+            "bill_date": "2026-12-10",
+            "party_id": party_with_mobile["id"],
+            "party_name": party_with_mobile["party_name"],
+            "party_mobile": "9876543210",
+            "items": [{"s_no": 1, "item_id": item["id"], "item_name": item["item_name"], "qty": 1, "rate": 100.0}],
+        },
+    )
+    assert auto_res.status_code == 201
+    assert auto_res.get_json()["whatsapp"]["status"] == "sent"
+    assert len(calls) == 2  # media upload + template message, no button pressed
+
+    outbox = client.get("/api/whatsapp/outbox?status=sent").get_json()
+    assert any(r["doc_type"] == "sale" and r["message_id"] == "wamid.xyz.999" for r in outbox)
+
+    monkeypatch.setenv("WHATSAPP_VERIFY_TOKEN", "verify-me")
+    verify = client.get("/api/whatsapp/webhook?hub.mode=subscribe&hub.verify_token=verify-me&hub.challenge=42")
+    assert verify.status_code == 200 and verify.get_data(as_text=True) == "42"
+    hook = client.post("/api/whatsapp/webhook", json={"entry": [{"changes": [{"value": {
+        "statuses": [{"id": "wamid.xyz.999", "status": "delivered"}]}}]}]})
+    assert hook.status_code == 200
+    delivered = client.get("/api/whatsapp/outbox?status=delivered").get_json()
+    assert any(r["message_id"] == "wamid.xyz.999" for r in delivered)
 
 
 def test_import_mdb_developer_password_check(client):
