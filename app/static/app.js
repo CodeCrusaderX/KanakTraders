@@ -599,6 +599,10 @@ function attachSearchableDropdown(inputEl, getOptionsFn, onSelectFn) {
       selectOption(_acState.matches[_acState.activeIndex]);
       if (inputEl.classList.contains("row-item")) {
         inputEl.closest("tr")?.querySelector(".row-qty")?.focus();
+      } else if (inputEl.id === "sale-party-input") {
+        ($("sale-items-body")?.querySelector(".row-item") || $("sale-add-item"))?.focus();
+      } else if (inputEl.id === "pur-party-input") {
+        ($("pur-items-body")?.querySelector(".row-item") || $("pur-add-item"))?.focus();
       } else {
         const scope = inputEl.closest(".view-panel") || document;
         const focusables = Array.from(
