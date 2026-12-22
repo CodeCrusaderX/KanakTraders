@@ -804,7 +804,6 @@ function fillSaleForm(s) {
   $("sale-bill-no").value = s.bill_no || "";
   $("sale-bill-date").value = s.bill_date || "";
   $("sale-items-body").innerHTML = "";
-  addTxRow("sale");
   (s.items || []).forEach((it) => addTxRow("sale-items-body", recalcSaleTotals, it));
   $("sale-sub-total").value = fmt2(s.sub_total);
   $("sale-adj").value = fmt2(s.adj_amount);
