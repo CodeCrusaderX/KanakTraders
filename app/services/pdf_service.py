@@ -378,12 +378,14 @@ def generate_all_party_balance_pdf(data: dict) -> Path:
     for r in data["rows"]:
         dr_tot = float(r["total_sale"]) + float(r["total_payment"])
         cr_tot = float(r["total_purchase"]) + float(r["total_receipt"])
+        lines = pdf.multi_cell(col_widths[1], 5.0, r["party_name"], split_only=True) or [""]
+        row_h = max(6.0, len(lines) * 5.0)
+        if pdf.get_y() + row_h > 285.0:
+            pdf.add_page()
         x0, y0 = pdf.get_x(), pdf.get_y()
-        pdf.set_xy(x0 + col_widths[0], y0)
-        pdf.multi_cell(col_widths[1], 5.0, r["party_name"], border=1, align="L")
-        row_h = max(6.0, pdf.get_y() - y0)
-        pdf.set_xy(x0, y0)
         pdf.cell(col_widths[0], row_h, str(r["s_no"]), border=1, align="C")
+        pdf.set_xy(x0 + col_widths[0], y0)
+        pdf.multi_cell(col_widths[1], row_h / len(lines), "\n".join(lines), border=1, align="L")
         pdf.set_xy(x0 + col_widths[0] + col_widths[1], y0)
         pdf.cell(col_widths[2], row_h, r["opening_balance"], border=1, align="R")
         pdf.cell(col_widths[3], row_h, f"{dr_tot:.2f}", border=1, align="R")
