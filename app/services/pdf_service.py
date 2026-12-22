@@ -34,6 +34,20 @@ def _new_quarter_a4_pdf() -> FPDF:
     return pdf
 
 
+def _fmt_date(val) -> str:
+    """Format a date or ISO date string as DD-MMM-YY (e.g. 18-Dec-26)."""
+    if not val:
+        return ""
+    if hasattr(val, "strftime"):
+        return val.strftime("%d-%b-%y")
+    s = str(val).strip()
+    try:
+        from datetime import datetime
+        return datetime.strptime(s[:10], "%Y-%m-%d").strftime("%d-%b-%y")
+    except ValueError:
+        return s
+
+
 def _new_full_a4_pdf() -> FPDF:
     """Create a full standard A4 FPDF instance (210mm x 297mm) with 10mm margins."""
     pdf = FPDF(orientation="P", unit="mm", format="A4")
@@ -238,7 +252,7 @@ def generate_report_pdf(
         amt = float(row.net_total)
         grand_total += amt
         pdf.cell(col_widths[0], 5.5, str(idx), border=1, align="C")
-        pdf.cell(col_widths[1], 5.5, row.bill_date.strftime("%d-%m-%Y"), border=1, align="L")
+        pdf.cell(col_widths[1], 5.5, _fmt_date(row.bill_date), border=1, align="L")
         pdf.cell(col_widths[2], 5.5, row.bill_no[:14], border=1, align="L")
         pdf.cell(col_widths[3], 5.5, row.party_name[:48], border=1, align="L")
         pdf.cell(col_widths[4], 5.5, f"{amt:.2f}", border=1, align="R")
@@ -321,7 +335,7 @@ def generate_party_statement_pdf(data: dict) -> Path:
     pdf.set_font("Helvetica", "", 5.5)
     for r in data["rows"]:
         pdf.cell(col_widths[0], 4.2, r["ref_no"][:10], border=1, align="L")
-        pdf.cell(col_widths[1], 4.2, r["date"], border=1, align="L")
+        pdf.cell(col_widths[1], 4.2, _fmt_date(r["date"]), border=1, align="L")
         pdf.cell(col_widths[2], 4.2, r["type"][:8], border=1, align="L")
         pdf.cell(col_widths[3], 4.2, (r.get("remark") or "")[:10], border=1, align="L")
         pdf.cell(col_widths[4], 4.2, r["debit"], border=1, align="R")
@@ -341,38 +355,41 @@ def generate_party_statement_pdf(data: dict) -> Path:
 
 
 def generate_all_party_balance_pdf(data: dict) -> Path:
-    """Generate 1/4th A4 All Party Balance PDF."""
+    """Generate full A4 (210mm x 297mm) All Party Balance PDF."""
     REPORTS_DIR.mkdir(parents=True, exist_ok=True)
     output_path = REPORTS_DIR / "All_Party_Balance.pdf"
 
-    pdf = _new_quarter_a4_pdf()
-    pdf.set_font("Helvetica", "B", 10)
-    pdf.cell(USABLE_W, 5.5, "ALL PARTY BALANCE", new_x="LMARGIN", new_y="NEXT", align="C")
-    pdf.ln(1)
+    a4_usable_w = 190.0
+    pdf = _new_full_a4_pdf()
+    pdf.set_font("Helvetica", "B", 14)
+    pdf.cell(a4_usable_w, 8.0, "ALL PARTY BALANCE", new_x="LMARGIN", new_y="NEXT", align="C")
+    pdf.ln(3)
 
-    col_widths = [8.0, 25.0, 13.5, 13.5, 13.5, 15.5]
-    headers = ["SNo", "Party", "Op.Bal", "Sale+Pay", "Pur+Rec", "Balance"]
-    pdf.set_font("Helvetica", "B", 6.5)
+    col_widths = [14.0, 76.0, 25.0, 25.0, 25.0, 25.0]
+    headers = ["S.No", "Party Name", "Op. Bal", "Sale + Pay", "Pur + Rec", "Balance"]
+    pdf.set_fill_color(240, 243, 247)
+    pdf.set_font("Helvetica", "B", 9.5)
     for w, h in zip(col_widths, headers):
-        align = "C" if h == "SNo" else ("R" if h not in ("Party",) else "L")
-        pdf.cell(w, 4.5, h, border=1, align=align)
+        align = "C" if h == "S.No" else ("L" if h == "Party Name" else "R")
+        pdf.cell(w, 7.0, h, border=1, align=align, fill=True)
     pdf.ln()
 
-    pdf.set_font("Helvetica", "", 6.5)
+    pdf.set_font("Helvetica", "", 9)
     for r in data["rows"]:
         dr_tot = float(r["total_sale"]) + float(r["total_payment"])
         cr_tot = float(r["total_purchase"]) + float(r["total_receipt"])
-        pdf.cell(col_widths[0], 4.2, str(r["s_no"]), border=1, align="C")
-        pdf.cell(col_widths[1], 4.2, r["party_name"][:18], border=1, align="L")
-        pdf.cell(col_widths[2], 4.2, r["opening_balance"], border=1, align="R")
-        pdf.cell(col_widths[3], 4.2, f"{dr_tot:.2f}", border=1, align="R")
-        pdf.cell(col_widths[4], 4.2, f"{cr_tot:.2f}", border=1, align="R")
-        pdf.cell(col_widths[5], 4.2, r["current_balance"], border=1, align="R")
+        pdf.cell(col_widths[0], 6.0, str(r["s_no"]), border=1, align="C")
+        pdf.cell(col_widths[1], 6.0, r["party_name"][:45], border=1, align="L")
+        pdf.cell(col_widths[2], 6.0, r["opening_balance"], border=1, align="R")
+        pdf.cell(col_widths[3], 6.0, f"{dr_tot:.2f}", border=1, align="R")
+        pdf.cell(col_widths[4], 6.0, f"{cr_tot:.2f}", border=1, align="R")
+        pdf.cell(col_widths[5], 6.0, r["current_balance"], border=1, align="R")
         pdf.ln()
 
-    pdf.set_font("Helvetica", "B", 7)
-    pdf.cell(sum(col_widths[:-1]), 4.8, "Total Balance", border=1, align="R")
-    pdf.cell(col_widths[-1], 4.8, data["total_balance"], border=1, align="R")
+    pdf.set_font("Helvetica", "B", 9.5)
+    pdf.set_fill_color(240, 243, 247)
+    pdf.cell(sum(col_widths[:-1]), 6.5, "Total Balance", border=1, align="R", fill=True)
+    pdf.cell(col_widths[-1], 6.5, data["total_balance"], border=1, align="R", fill=True)
     pdf.ln()
 
     pdf.output(str(output_path))
@@ -407,7 +424,7 @@ def generate_item_statement_pdf(data: dict) -> Path:
 
     pdf.set_font("Helvetica", "", 6)
     for r in data["rows"]:
-        pdf.cell(col_widths[0], 4.2, r["date"], border=1, align="L")
+        pdf.cell(col_widths[0], 4.2, _fmt_date(r["date"]), border=1, align="L")
         pdf.cell(col_widths[1], 4.2, r["type"][:8], border=1, align="L")
         pdf.cell(col_widths[2], 4.2, r["bill_no"][:10], border=1, align="L")
         pdf.cell(col_widths[3], 4.2, r["party_name"][:13], border=1, align="L")

@@ -53,6 +53,19 @@ function fmt2(val) {
   return Number.isFinite(n) ? n.toFixed(2) : "";
 }
 
+const _MONTHS_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+function fmtDate(val) {
+  if (!val) return "";
+  const s = String(val).trim();
+  const m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!m) return s;
+  const yy = m[1].slice(2);
+  const mm = parseInt(m[2], 10);
+  const dd = m[3];
+  const mon = _MONTHS_SHORT[mm - 1] || m[2];
+  return `${dd}-${mon}-${yy}`;
+}
+
 function numVal(id) {
   const v = $(id).value.trim();
   if (!v) return 0;
@@ -77,13 +90,39 @@ function bindNumericFormatting(root = document) {
 }
 
 // Navigation
+const VIEW_FIRST_INPUT = {
+  sale: "sale-party-input",
+  purchase: "pur-party-input",
+  item: "item-category-input",
+  party: "party-name",
+  category: "cat-name",
+  receipt: "rec-party-input",
+  payment: "pay-party-input",
+};
+
+function switchView(viewName) {
+  document.querySelectorAll(".nav-btn").forEach((b) => b.classList.remove("active"));
+  document.querySelectorAll(".view-panel").forEach((p) => p.classList.remove("active"));
+  const btn = document.querySelector(`.nav-btn[data-view="${viewName}"]`);
+  if (btn) btn.classList.add("active");
+  const panel = $(`view-${viewName}`);
+  if (panel) panel.classList.add("active");
+
+  if (viewName === "whatsapp-inbox") loadWhatsAppInbox();
+  else if (viewName === "party-statement" || viewName === "item-statement") populateStatementDatalists();
+  else if (viewName === "all-party-balance") loadAllPartyBalance();
+  else if (viewName === "all-item-stock") loadAllItemStock();
+
+  const firstId = VIEW_FIRST_INPUT[viewName];
+  const firstEl = firstId
+    ? $(firstId)
+    : panel?.querySelector("input:not([type=hidden]):not([disabled]):not([readonly]), select:not([disabled]), textarea:not([disabled])");
+  if (firstEl) setTimeout(() => firstEl.focus(), 0);
+}
+
 document.querySelectorAll(".nav-btn").forEach((btn) => {
   btn.addEventListener("click", () => {
-    document.querySelectorAll(".nav-btn").forEach((b) => b.classList.remove("active"));
-    document.querySelectorAll(".view-panel").forEach((p) => p.classList.remove("active"));
-    btn.classList.add("active");
-    $(`view-${btn.dataset.view}`).classList.add("active");
-    if (btn.dataset.view === "whatsapp-inbox") loadWhatsAppInbox();
+    switchView(btn.dataset.view);
   });
 });
 
@@ -558,6 +597,16 @@ function attachSearchableDropdown(inputEl, getOptionsFn, onSelectFn) {
       e.preventDefault();
       e.stopPropagation();
       selectOption(_acState.matches[_acState.activeIndex]);
+      if (inputEl.classList.contains("row-item")) {
+        inputEl.closest("tr")?.querySelector(".row-qty")?.focus();
+      } else {
+        const scope = inputEl.closest(".view-panel") || document;
+        const focusables = Array.from(
+          scope.querySelectorAll("input:not([type=hidden]):not([disabled]):not([readonly]), select:not([disabled]), textarea:not([disabled]), button:not([disabled])")
+        ).filter((el) => el.offsetParent !== null);
+        const idx = focusables.indexOf(inputEl);
+        if (idx >= 0 && idx + 1 < focusables.length) focusables[idx + 1].focus();
+      }
     } else if (e.key === "Escape" && isOpen) {
       e.preventDefault();
       _closeAcDropdown();
@@ -726,13 +775,14 @@ function clearSaleForm() {
   $("sale-bill-no").value = "";
   $("sale-bill-date").value = todayLocalISO();
   $("sale-items-body").innerHTML = "";
-  addTxRow("sale");
+  addTxRow("sale-items-body", recalcSaleTotals);
   $("sale-sub-total").value = "";
   $("sale-adj").value = "";
   $("sale-remark").value = "";
   $("sale-net-total").value = "";
   $("sale-old-balance").value = "";
   $("sale-grand-total").value = "";
+  $("sale-party-input")?.focus();
 }
 
 async function newSaleForm() {
@@ -741,7 +791,6 @@ async function newSaleForm() {
     const res = await api("/api/sales/next-bill-no");
     $("sale-bill-no").value = res.next_bill_no;
   } catch (_) {}
-  addTxRow("sale-items-body", recalcSaleTotals);
 }
 
 function fillSaleForm(s) {
@@ -935,7 +984,7 @@ $("sr-view").addEventListener("click", async () => {
     const rows = await api(`/api/sales${qs ? "?" + qs : ""}`);
     const tbody = $("sr-body");
     tbody.innerHTML = rows
-      .map((r, i) => `<tr><td>${i + 1}</td><td>${r.bill_date}</td><td>${r.bill_no}</td><td>${r.party_name}</td><td>${fmt2(r.net_total)}</td></tr>`)
+      .map((r, i) => `<tr><td>${i + 1}</td><td>${fmtDate(r.bill_date)}</td><td>${r.bill_no}</td><td>${r.party_name}</td><td>${fmt2(r.net_total)}</td></tr>`)
       .join("");
   } catch (e) { showToast(e.message); }
 });
@@ -972,11 +1021,12 @@ function clearPurchaseForm() {
   $("pur-bill-no").value = "";
   $("pur-bill-date").value = todayLocalISO();
   $("pur-items-body").innerHTML = "";
-  addTxRow("pur");
+  addTxRow("pur-items-body", () => recalcTx("pur-items-body", "pur-sub-total", "pur-adj", "pur-net-total"));
   $("pur-sub-total").value = "";
   $("pur-adj").value = "";
   $("pur-remark").value = "";
   $("pur-net-total").value = "";
+  $("pur-party-input")?.focus();
 }
 
 async function newPurchaseForm() {
@@ -985,7 +1035,6 @@ async function newPurchaseForm() {
     const res = await api("/api/purchases/next-bill-no");
     $("pur-bill-no").value = res.next_bill_no;
   } catch (_) {}
-  addTxRow("pur-items-body", () => recalcTx("pur-items-body", "pur-sub-total", "pur-adj", "pur-net-total"));
 }
 
 function fillPurchaseForm(p) {
@@ -1089,7 +1138,7 @@ $("pr-view").addEventListener("click", async () => {
     const qs = buildReportQuery("pr-mode", "pr-date-from", "pr-date-to", "pr-party");
     const rows = await api(`/api/purchases${qs ? "?" + qs : ""}`);
     $("pr-body").innerHTML = rows
-      .map((r, i) => `<tr><td>${i + 1}</td><td>${r.bill_date}</td><td>${r.bill_no}</td><td>${r.party_name}</td><td>${fmt2(r.net_total)}</td></tr>`)
+      .map((r, i) => `<tr><td>${i + 1}</td><td>${fmtDate(r.bill_date)}</td><td>${r.bill_no}</td><td>${r.party_name}</td><td>${fmt2(r.net_total)}</td></tr>`)
       .join("");
   } catch (e) { showToast(e.message); }
 });
@@ -1561,8 +1610,10 @@ function showAppShell(username) {
   if (appShell) appShell.classList.remove("hidden");
   if (userLabel && username) userLabel.textContent = `User: ${username}`;
   switchView("sale");
-  if ($("sale-items-body") && !$("sale-items-body").children.length) addTxRow("sale");
-  if ($("pur-items-body") && !$("pur-items-body").children.length) addTxRow("pur");
+  if ($("sale-items-body") && !$("sale-items-body").children.length) addTxRow("sale-items-body", recalcSaleTotals);
+  if ($("pur-items-body") && !$("pur-items-body").children.length) {
+    addTxRow("pur-items-body", () => recalcTx("pur-items-body", "pur-sub-total", "pur-adj", "pur-net-total"));
+  }
   loadNextBillNumbers();
 }
 
@@ -1821,7 +1872,7 @@ async function loadPartyStatement() {
       .map(
         (r) => `<tr>
           <td>${r.ref_no}</td>
-          <td>${r.date}</td>
+          <td>${fmtDate(r.date)}</td>
           <td>${r.type}</td>
           <td>${r.remark || ""}</td>
           <td class="num">${r.debit}</td>
@@ -1917,7 +1968,7 @@ async function loadItemStatement() {
     tbody.innerHTML = data.rows
       .map(
         (r) => `<tr>
-          <td>${r.date}</td>
+          <td>${fmtDate(r.date)}</td>
           <td>${r.type}</td>
           <td>${r.bill_no}</td>
           <td>${r.party_name}</td>
@@ -2055,20 +2106,6 @@ $("ais-pdf-btn")?.addEventListener("click", async () => {
   } catch (e) {
     showToast(e.message);
   }
-});
-
-// Auto-load datalists/tables when switching to Phase 3 report views
-document.querySelectorAll(".nav-btn").forEach((btn) => {
-  btn.addEventListener("click", () => {
-    const view = btn.dataset.view;
-    if (view === "party-statement" || view === "item-statement") {
-      populateStatementDatalists();
-    } else if (view === "all-party-balance") {
-      loadAllPartyBalance();
-    } else if (view === "all-item-stock") {
-      loadAllItemStock();
-    }
-  });
 });
 
 // Run auth check on startup
