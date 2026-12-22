@@ -1453,9 +1453,11 @@ function printPdfsDirect(urls) {
         window.open(url, "_blank");
       }
       setTimeout(() => {
-        iframe.remove();
         printNext();
-      }, 600);
+      }, 800);
+      setTimeout(() => {
+        iframe.remove();
+      }, 60000);
     };
     document.body.appendChild(iframe);
   }
