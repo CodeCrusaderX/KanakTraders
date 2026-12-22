@@ -726,6 +726,7 @@ function clearSaleForm() {
   $("sale-bill-no").value = "";
   $("sale-bill-date").value = todayLocalISO();
   $("sale-items-body").innerHTML = "";
+  addTxRow("sale");
   $("sale-sub-total").value = "";
   $("sale-adj").value = "";
   $("sale-remark").value = "";
@@ -754,6 +755,7 @@ function fillSaleForm(s) {
   $("sale-bill-no").value = s.bill_no || "";
   $("sale-bill-date").value = s.bill_date || "";
   $("sale-items-body").innerHTML = "";
+  addTxRow("sale");
   (s.items || []).forEach((it) => addTxRow("sale-items-body", recalcSaleTotals, it));
   $("sale-sub-total").value = fmt2(s.sub_total);
   $("sale-adj").value = fmt2(s.adj_amount);
@@ -970,6 +972,7 @@ function clearPurchaseForm() {
   $("pur-bill-no").value = "";
   $("pur-bill-date").value = todayLocalISO();
   $("pur-items-body").innerHTML = "";
+  addTxRow("pur");
   $("pur-sub-total").value = "";
   $("pur-adj").value = "";
   $("pur-remark").value = "";
@@ -996,6 +999,7 @@ function fillPurchaseForm(p) {
   $("pur-bill-no").value = p.bill_no || "";
   $("pur-bill-date").value = p.bill_date || "";
   $("pur-items-body").innerHTML = "";
+  addTxRow("pur");
   (p.items || []).forEach((it) => addTxRow("pur-items-body", () => recalcTx("pur-items-body", "pur-sub-total", "pur-adj", "pur-net-total"), it));
   $("pur-sub-total").value = fmt2(p.sub_total);
   $("pur-adj").value = fmt2(p.adj_amount);
