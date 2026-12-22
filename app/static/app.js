@@ -934,7 +934,10 @@ $("sale-search").addEventListener("click", () => {
       { label: "Net Total", get: (r) => fmt2(r.net_total) },
     ],
     (q) => api(`/api/sales?q=${encodeURIComponent(q)}`),
-    fillSaleForm
+    async (r) => {
+      const full = await api(`/api/sales/${r.id}`);
+      fillSaleForm(full);
+    }
   );
 });
 
@@ -1126,7 +1129,10 @@ $("pur-search").addEventListener("click", () => {
       { label: "Net Total", get: (r) => fmt2(r.net_total) },
     ],
     (q) => api(`/api/purchases?q=${encodeURIComponent(q)}`),
-    fillPurchaseForm
+    async (r) => {
+      const full = await api(`/api/purchases/${r.id}`);
+      fillPurchaseForm(full);
+    }
   );
 });
 
@@ -2162,7 +2168,8 @@ function attachBillNoLookup(inputId, idFieldId, apiPath, fillFn, fieldKey = "bil
       );
       if (match) {
         if ($(idFieldId)?.value !== String(match.id)) {
-          fillFn(match);
+          const full = fieldKey === "bill_no" ? await api(`${apiPath}/${match.id}`) : match;
+          fillFn(full);
           showToast(`Loaded #${match[fieldKey]}`);
         }
         return true;
