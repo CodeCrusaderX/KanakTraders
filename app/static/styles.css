@@ -947,3 +947,44 @@ tbody tr.clickable:hover {
   padding: 12px 16px;
   border-top: 1px solid #e2e8f0;
 }
+
+/* Per-Page Color Themes */
+#view-sale { background: #fdf2f8; border-color: #fbcfe8; }
+#view-sale .panel-title { color: #9d174d; border-bottom-color: #fbcfe8; }
+#view-sale input, #view-sale textarea, #view-sale select { background: #fff7fb; border-color: #f9a8d4; }
+
+#view-purchase { background: #f5f3ff; border-color: #ddd6fe; }
+#view-purchase .panel-title { color: #5b21b6; border-bottom-color: #ddd6fe; }
+#view-purchase input, #view-purchase textarea, #view-purchase select { background: #faf8ff; border-color: #c4b5fd; }
+
+#view-item { background: #f0f9ff; border-color: #bae6fd; }
+#view-item .panel-title { color: #0369a1; border-bottom-color: #bae6fd; }
+#view-item input, #view-item textarea, #view-item select { background: #f7fcff; border-color: #7dd3fc; }
+
+#view-party { background: #f0fdfa; border-color: #99f6e4; }
+#view-party .panel-title { color: #0f766e; border-bottom-color: #99f6e4; }
+#view-party input, #view-party textarea, #view-party select { background: #f7fffd; border-color: #5eead4; }
+
+#view-category { background: #eef2ff; border-color: #c7d2fe; }
+#view-category .panel-title { color: #3730a3; border-bottom-color: #c7d2fe; }
+#view-category input, #view-category textarea, #view-category select { background: #f7f9ff; border-color: #a5b4fc; }
+
+#view-receipt { background: #f0fdf4; border-color: #bbf7d0; }
+#view-receipt .panel-title { color: #166534; border-bottom-color: #bbf7d0; }
+#view-receipt input, #view-receipt textarea, #view-receipt select { background: #f7fff9; border-color: #86efac; }
+
+#view-payment { background: #fffbeb; border-color: #fde68a; }
+#view-payment .panel-title { color: #b45309; border-bottom-color: #fde68a; }
+#view-payment input, #view-payment textarea, #view-payment select { background: #fffdf5; border-color: #fcd34d; }
+
+#view-sale-report { background: #fff1f2; border-color: #fecdd3; }
+#view-sale-report .panel-title { color: #be123c; border-bottom-color: #fecdd3; }
+
+#view-purchase-report { background: #faf5ff; border-color: #e9d5ff; }
+#view-purchase-report .panel-title { color: #6b21a8; border-bottom-color: #e9d5ff; }
+
+#view-party-statement, #view-all-party-balance { background: #ecfeff; border-color: #a5f3fc; }
+#view-party-statement .panel-title, #view-all-party-balance .panel-title { color: #0e7490; border-bottom-color: #a5f3fc; }
+
+#view-item-statement, #view-all-item-stock { background: #f8fafc; border-color: #cbd5e1; }
+#view-item-statement .panel-title, #view-all-item-stock .panel-title { color: #334155; border-bottom-color: #cbd5e1; }
