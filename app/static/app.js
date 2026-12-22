@@ -1560,6 +1560,10 @@ function showAppShell(username) {
   if (loginScreen) loginScreen.classList.add("hidden");
   if (appShell) appShell.classList.remove("hidden");
   if (userLabel && username) userLabel.textContent = `User: ${username}`;
+  switchView("sale");
+  if ($("sale-items-body") && !$("sale-items-body").children.length) addTxRow("sale");
+  if ($("pur-items-body") && !$("pur-items-body").children.length) addTxRow("pur");
+  loadNextBillNumbers();
 }
 
 async function checkAuthOnLoad() {
