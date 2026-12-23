@@ -354,7 +354,7 @@ def generate_party_statement_pdf(data: dict) -> Path:
 
     pdf.set_font("Helvetica", "", 7.5)
     for r in data["rows"]:
-        t_label = "Pay" if r["type"] == "Payment" else ("Rec" if r["type"] == "Receipt" else r["type"][:8])
+        t_label = "Pay" if r["type"] == "Payment" else ("Rec" if r["type"] == "Receipt" else ("Pur" if r["type"] == "Purchase" else r["type"][:8]))
         pdf.cell(col_widths[0], 5.5, r["ref_no"][:7], border=1, align="C")
         pdf.cell(col_widths[1], 5.5, _fmt_date(r["date"]), border=1, align="L")
         pdf.cell(col_widths[2], 5.5, t_label, border=1, align="C")
