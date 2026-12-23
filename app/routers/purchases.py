@@ -115,7 +115,7 @@ def download_purchase_report_pdf():
     if party_id:
         query = query.filter(Purchase.party_id == party_id)
         party_obj = db.query(Party).filter(Party.id == party_id).first()
-        party_name = party_obj.name if party_obj else None
+        party_name = party_obj.party_name if party_obj else None
     if report_mode in ("partywise", "datewisepartywise"):
         rows = query.order_by(Purchase.party_name.asc(), Purchase.bill_date.desc(), Purchase.id.desc()).all()
     else:

@@ -34,7 +34,7 @@ def login():
 
     if hmac.compare_digest(username, expected_user) and hmac.compare_digest(password, expected_pass):
         session["user"] = username
-        session.permanent = True
+        session.permanent = False
         return jsonify({"authenticated": True, "username": username})
 
     return jsonify({"detail": "Invalid password"}), 401

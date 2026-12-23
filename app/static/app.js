@@ -2310,3 +2310,16 @@ $("wa-reply-input")?.addEventListener("keydown", (e) => {
   if (e.key === "Enter") $("wa-reply-send").click();
 });
 refreshWhatsAppUnreadBadge();
+
+// Toggle Yes/No in Add Item modal using Left/Right arrow keys
+document.addEventListener("keydown", (e) => {
+  if (!$("add-item-modal")?.classList.contains("open")) return;
+  if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+    e.preventDefault();
+    if (document.activeElement === $("add-item-yes")) {
+      $("add-item-no")?.focus();
+    } else {
+      $("add-item-yes")?.focus();
+    }
+  }
+});
