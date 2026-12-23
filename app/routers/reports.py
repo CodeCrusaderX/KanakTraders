@@ -129,10 +129,6 @@ def _build_all_party_balances_data() -> dict[str, Any]:
         tot_pur = Decimal(purchase_totals.get(p.id, 0) or 0)
         tot_pay = Decimal(payment_totals.get(p.id, 0) or 0)
 
-        has_txns = any(x != 0 for x in (op, tot_sale, tot_rec, tot_pur, tot_pay))
-        if not has_txns:
-            continue
-
         cur_bal = op + tot_sale - tot_rec - tot_pur + tot_pay
         grand_total += cur_bal
         rows.append(
