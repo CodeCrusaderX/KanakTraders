@@ -320,7 +320,7 @@ def generate_party_statement_pdf(data: dict) -> Path:
     class _PartyStatementPDF(FPDF):
         def header(self):
             self.set_font("Helvetica", "I", 7)
-            self.cell(20.0, 5.5, f"Page {self.page_no()}/{{nb}}", align="L")
+            self.cell(20.0, 5.5, f"Page {self.page_no()}", align="L")
             if self.page_no() == 1:
                 self.set_font("Helvetica", "B", 10)
                 self.cell(ps_w - 40.0, 5.5, "PARTY STATEMENT", align="C")
