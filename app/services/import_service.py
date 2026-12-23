@@ -179,6 +179,14 @@ def import_from_mdb(mdb_path: Path, db: Session) -> dict[str, int]:
         p.party_name.strip().lower(): p
         for p in db.scalars(select(Party)).all()
     }
+    party_by_norm: dict[str, Party] = {
+        re.sub(r"[\s.]+", "", p.party_name.lower()): p
+        for p in party_by_name.values()
+    }
+
+    def _find_party(raw_name: str) -> Party | None:
+        key = raw_name.strip().lower()
+        return party_by_name.get(key) or party_by_norm.get(re.sub(r"[\s.]+", "", key))
     existing_party_codes: set[str] = {
         c.upper() for c in db.scalars(select(Party.party_code)).all()
     }
@@ -276,6 +284,7 @@ def import_from_mdb(mdb_path: Path, db: Session) -> dict[str, int]:
         db.add(party)
         db.flush()
         party_by_name[name.lower()] = party
+        party_by_norm[re.sub(r"[\s.]+", "", name.lower())] = party
         counts["parties"] += 1
 
     # Group SaleDetails by SaleNo
@@ -291,7 +300,7 @@ def import_from_mdb(mdb_path: Path, db: Session) -> dict[str, int]:
         if not bill_no or bill_no in existing_sale_nos:
             continue
         party_name = _clean_str(row.get("SaleParty"), 150)
-        party = party_by_name.get(party_name.lower())
+        party = _find_party(party_name)
         if party is None:
             continue
 
@@ -357,7 +366,7 @@ def import_from_mdb(mdb_path: Path, db: Session) -> dict[str, int]:
         if not bill_no or bill_no in existing_pur_nos:
             continue
         party_name = _clean_str(row.get("PurParty"), 150)
-        party = party_by_name.get(party_name.lower())
+        party = _find_party(party_name)
         if party is None:
             continue
 
@@ -410,7 +419,7 @@ def import_from_mdb(mdb_path: Path, db: Session) -> dict[str, int]:
         if not rec_no or rec_no in existing_rec_nos:
             continue
         party_name = _clean_str(row.get("RecParty"), 150)
-        party = party_by_name.get(party_name.lower())
+        party = _find_party(party_name)
         if party is None:
             continue
         db.add(
@@ -433,7 +442,7 @@ def import_from_mdb(mdb_path: Path, db: Session) -> dict[str, int]:
         if not pay_no or pay_no in existing_pay_nos:
             continue
         party_name = _clean_str(row.get("PayParty"), 150)
-        party = party_by_name.get(party_name.lower())
+        party = _find_party(party_name)
         if party is None:
             continue
         db.add(
