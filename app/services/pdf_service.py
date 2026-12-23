@@ -316,16 +316,23 @@ def generate_party_statement_pdf(data: dict) -> Path:
     ps_left = (A4_WIDTH - QUAD_WIDTH) / 2.0 + 1.0  # 53.5 mm (1mm margin inside 105mm sheet)
     ps_right = ps_left
     ps_w = QUAD_WIDTH - 2.0  # 103.0 mm
-    pdf = FPDF(orientation="P", unit="mm", format="A4")
+
+    class _PartyStatementPDF(FPDF):
+        def header(self):
+            self.set_font("Helvetica", "I", 7)
+            self.cell(20.0, 5.5, f"Page {self.page_no()}/{{nb}}", align="L")
+            if self.page_no() == 1:
+                self.set_font("Helvetica", "B", 10)
+                self.cell(ps_w - 40.0, 5.5, "PARTY STATEMENT", align="C")
+            else:
+                self.cell(ps_w - 40.0, 5.5, "", align="C")
+            self.cell(20.0, 5.5, "", new_x="LMARGIN", new_y="NEXT")
+
+    pdf = _PartyStatementPDF(orientation="P", unit="mm", format="A4")
     pdf.set_margins(ps_left, MARGIN, ps_right)
     pdf.set_auto_page_break(auto=True, margin=BOTTOM_MARGIN)
     pdf.alias_nb_pages()
     pdf.add_page()
-    pdf.set_font("Helvetica", "I", 7)
-    pdf.cell(20.0, 5.5, f"Page {pdf.page_no()}/{{nb}}", align="L")
-    pdf.set_font("Helvetica", "B", 10)
-    pdf.cell(ps_w - 40.0, 5.5, "PARTY STATEMENT", align="C")
-    pdf.cell(20.0, 5.5, "", new_x="LMARGIN", new_y="NEXT")
     pdf.set_font("Helvetica", "", 7.5)
     pdf.cell(ps_w, 4.5, f"Party: {party['party_name'][:48]}", new_x="LMARGIN", new_y="NEXT")
     date_range = f"From: {data['from_date'] or 'Start'}  To: {data['to_date'] or 'All'}"
@@ -334,11 +341,11 @@ def generate_party_statement_pdf(data: dict) -> Path:
     pdf.cell(ps_w, 4.5, f"Opening Balance: {data['opening_balance']}", new_x="LMARGIN", new_y="NEXT")
     pdf.ln(1)
 
-    col_widths = [9.0, 14.0, 11.0, 16.0, 17.0, 17.0, 19.0]  # 103.0 mm
+    col_widths = [9.0, 14.0, 8.8, 18.2, 17.0, 17.0, 19.0]  # 103.0 mm
     headers = ["No.", "Date", "Type", "Remark", "Debit", "Credit", "Balance"]
     pdf.set_font("Helvetica", "B", 7.5)
     for w, h in zip(col_widths, headers):
-        align = "C" if h == "No." else ("R" if h in ("Debit", "Credit", "Balance") else "L")
+        align = "C" if h in ("No.", "Type") else ("R" if h in ("Debit", "Credit", "Balance") else "L")
         pdf.cell(w, 6.0, h, border=1, align=align)
     pdf.ln()
 
@@ -347,8 +354,8 @@ def generate_party_statement_pdf(data: dict) -> Path:
         t_label = "Pay" if r["type"] == "Payment" else ("Rec" if r["type"] == "Receipt" else r["type"][:8])
         pdf.cell(col_widths[0], 5.5, r["ref_no"][:7], border=1, align="C")
         pdf.cell(col_widths[1], 5.5, _fmt_date(r["date"]), border=1, align="L")
-        pdf.cell(col_widths[2], 5.5, t_label, border=1, align="L")
-        pdf.cell(col_widths[3], 5.5, (r.get("remark") or "")[:12], border=1, align="L")
+        pdf.cell(col_widths[2], 5.5, t_label, border=1, align="C")
+        pdf.cell(col_widths[3], 5.5, (r.get("remark") or "")[:14], border=1, align="L")
         pdf.cell(col_widths[4], 5.5, r["debit"], border=1, align="R")
         pdf.cell(col_widths[5], 5.5, r["credit"], border=1, align="R")
         pdf.cell(col_widths[6], 5.5, r["running_balance"], border=1, align="R")
