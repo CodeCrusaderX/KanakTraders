@@ -4,6 +4,12 @@ const state = {
   categories: [],
   items: [],
   parties: [],
+  workingDates: {
+    sale: todayLocalISO(),
+    pur: todayLocalISO(),
+    rec: todayLocalISO(),
+    pay: todayLocalISO(),
+  },
 };
 
 function $(id) {
@@ -777,7 +783,7 @@ function clearSaleForm() {
   $("sale-party-state").value = "";
   $("sale-party-mobile").value = "";
   $("sale-bill-no").value = "";
-  $("sale-bill-date").value = todayLocalISO();
+  $("sale-bill-date").value = state.workingDates.sale || todayLocalISO();
   $("sale-items-body").innerHTML = "";
   addTxRow("sale-items-body", recalcSaleTotals);
   $("sale-sub-total").value = "";
@@ -885,6 +891,8 @@ $("sale-save").addEventListener("click", async () => {
         if ($("print-opt-whatsapp")?.checked) {
           await sendSaleWhatsApp(saved.id);
         }
+      },
+      onDone: async () => {
         await newSaleForm();
         $("sale-party-input")?.focus();
       },
@@ -1025,7 +1033,7 @@ function clearPurchaseForm() {
   $("pur-party-state").value = "";
   $("pur-party-mobile").value = "";
   $("pur-bill-no").value = "";
-  $("pur-bill-date").value = todayLocalISO();
+  $("pur-bill-date").value = state.workingDates.pur || todayLocalISO();
   $("pur-items-body").innerHTML = "";
   addTxRow("pur-items-body", () => recalcTx("pur-items-body", "pur-sub-total", "pur-adj", "pur-net-total"));
   $("pur-sub-total").value = "";
@@ -1089,7 +1097,7 @@ $("pur-save").addEventListener("click", async () => {
       options: [
         { id: "print-opt-purchase", label: "Purchase Bill", url: `/api/purchases/${saved.id}/pdf`, checked: true },
       ],
-      onOk: async () => {
+      onDone: async () => {
         await newPurchaseForm();
         $("pur-party-input")?.focus();
       },
@@ -1170,7 +1178,7 @@ bindPartyLookup("rec-party-input", "rec-party-id");
 function clearReceiptForm() {
   $("rec-id").value = "";
   $("rec-no").value = "";
-  $("rec-date").value = todayLocalISO();
+  $("rec-date").value = state.workingDates.rec || todayLocalISO();
   $("rec-party-input").value = "";
   $("rec-party-id").value = "";
   $("rec-amount").value = "";
@@ -1256,7 +1264,7 @@ bindPartyLookup("pay-party-input", "pay-party-id");
 function clearPaymentForm() {
   $("pay-id").value = "";
   $("pay-no").value = "";
-  $("pay-date").value = todayLocalISO();
+  $("pay-date").value = state.workingDates.pay || todayLocalISO();
   $("pay-party-input").value = "";
   $("pay-party-id").value = "";
   $("pay-amount").value = "";
@@ -1385,9 +1393,18 @@ function todayLocalISO() {
   return `${y}-${m}-${day}`;
 }
 
-["sale-bill-date", "pur-bill-date", "rec-date", "pay-date"].forEach((id) => {
+[
+  { id: "sale-bill-date", key: "sale" },
+  { id: "pur-bill-date", key: "pur" },
+  { id: "rec-date", key: "rec" },
+  { id: "pay-date", key: "pay" },
+].forEach(({ id, key }) => {
   const el = $(id);
-  if (el && !el.value) el.value = todayLocalISO();
+  if (!el) return;
+  if (!el.value) el.value = state.workingDates[key] || todayLocalISO();
+  el.addEventListener("change", () => {
+    if (el.value) state.workingDates[key] = el.value;
+  });
 });
 
 let addItemModalHandlers = null;
@@ -1413,7 +1430,7 @@ $("add-item-yes")?.addEventListener("click", () => closeAddItemModal(true));
 $("add-item-no")?.addEventListener("click", () => closeAddItemModal(false));
 
 let printChecklistState = null;
-function openPrintChecklistModal({ title, options, onOk }) {
+function openPrintChecklistModal({ title, options, onOk, onDone }) {
   const modal = $("print-checklist-modal");
   if (!modal) return;
   $("print-checklist-title").textContent = title;
@@ -1430,7 +1447,7 @@ function openPrintChecklistModal({ title, options, onOk }) {
     label.appendChild(document.createTextNode(opt.label));
     container.appendChild(label);
   });
-  printChecklistState = { options, onOk };
+  printChecklistState = { options, onOk, onDone };
   modal.classList.add("open");
   $("print-checklist-ok")?.focus();
 }
@@ -1474,13 +1491,15 @@ function closePrintChecklistModal(confirmed) {
   modal.classList.remove("open");
   const stateCopy = printChecklistState;
   printChecklistState = null;
-  if (confirmed && stateCopy) {
+  if (!stateCopy) return;
+  if (confirmed) {
     const urls = stateCopy.options
       .filter((opt) => $(opt.id)?.checked && opt.url)
       .map((opt) => opt.url);
     printPdfsDirect(urls);
     stateCopy.onOk?.();
   }
+  stateCopy.onDone?.();
 }
 
 $("print-checklist-ok")?.addEventListener("click", () => closePrintChecklistModal(true));
