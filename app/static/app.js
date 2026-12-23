@@ -1649,19 +1649,9 @@ function showAppShell(username) {
 
 async function checkAuthOnLoad() {
   try {
-    const res = await fetch("/api/auth/me");
-    if (res.ok) {
-      const data = await res.json();
-      showAppShell(data.username);
-      loadCategories();
-loadItems();
-      loadParties();
-    } else {
-      showLoginScreen();
-    }
-  } catch (_) {
-    showLoginScreen();
-  }
+    await fetch("/api/auth/logout", { method: "POST" });
+  } catch (_) {}
+  showLoginScreen();
 }
 
 const loginForm = $("login-form");
