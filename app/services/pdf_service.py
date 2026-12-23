@@ -356,8 +356,10 @@ def generate_party_statement_pdf(data: dict) -> Path:
         pdf.cell(col_widths[1], 5.5, _fmt_date(r["date"]), border=1, align="L")
         pdf.cell(col_widths[2], 5.5, t_label, border=1, align="C")
         pdf.cell(col_widths[3], 5.5, (r.get("remark") or "")[:14], border=1, align="L")
-        pdf.cell(col_widths[4], 5.5, r["debit"], border=1, align="R")
-        pdf.cell(col_widths[5], 5.5, r["credit"], border=1, align="R")
+        dr_txt = "" if float(r["debit"] or 0) == 0 else r["debit"]
+        cr_txt = "" if float(r["credit"] or 0) == 0 else r["credit"]
+        pdf.cell(col_widths[4], 5.5, dr_txt, border=1, align="R")
+        pdf.cell(col_widths[5], 5.5, cr_txt, border=1, align="R")
         pdf.cell(col_widths[6], 5.5, r["running_balance"], border=1, align="R")
         pdf.ln()
 
