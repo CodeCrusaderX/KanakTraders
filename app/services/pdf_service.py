@@ -343,11 +343,12 @@ def generate_party_statement_pdf(data: dict) -> Path:
         pdf.cell(col_widths[6], 4.2, r["running_balance"], border=1, align="R")
         pdf.ln()
 
-    pdf.set_font("Helvetica", "B", 5.5)
-    pdf.cell(col_widths[0] + col_widths[1] + col_widths[2] + col_widths[3], 4.8, "Closing Balance", border=1, align="R")
-    pdf.cell(col_widths[4], 4.8, data["total_debit"], border=1, align="R")
-    pdf.cell(col_widths[5], 4.8, data["total_credit"], border=1, align="R")
-    pdf.cell(col_widths[6], 4.8, data["closing_balance"], border=1, align="R")
+    pdf.set_font("Helvetica", "B", 6.5)
+    pdf.cell(col_widths[0] + col_widths[1] + col_widths[2] + col_widths[3], 5.5, "Closing Balance", border=1, align="R")
+    pdf.cell(col_widths[4], 5.5, data["total_debit"], border=1, align="R")
+    pdf.cell(col_widths[5], 5.5, data["total_credit"], border=1, align="R")
+    pdf.set_font("Helvetica", "B", 7.5)
+    pdf.cell(col_widths[6], 5.5, data["closing_balance"], border=1, align="R")
     pdf.ln()
 
     pdf.output(str(output_path))
