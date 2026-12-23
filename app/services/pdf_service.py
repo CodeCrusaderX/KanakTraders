@@ -337,8 +337,11 @@ def generate_party_statement_pdf(data: dict) -> Path:
     pdf.cell(ps_w, 4.5, f"Party: {party['party_name'][:48]}", new_x="LMARGIN", new_y="NEXT")
     date_range = f"From: {data['from_date'] or 'Start'}  To: {data['to_date'] or 'All'}"
     pdf.cell(ps_w, 4.5, date_range, new_x="LMARGIN", new_y="NEXT")
+    def _rs(val) -> str:
+        return str(round(float(val or 0)))
+
     pdf.set_font("Helvetica", "B", 7.5)
-    pdf.cell(ps_w, 4.5, f"Opening Balance: {data['opening_balance']}", new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(ps_w, 4.5, f"Opening Balance: {_rs(data['opening_balance'])}", new_x="LMARGIN", new_y="NEXT")
     pdf.ln(1)
 
     col_widths = [9.0, 14.0, 8.8, 18.2, 17.0, 17.0, 19.0]  # 103.0 mm
@@ -356,20 +359,20 @@ def generate_party_statement_pdf(data: dict) -> Path:
         pdf.cell(col_widths[1], 5.5, _fmt_date(r["date"]), border=1, align="L")
         pdf.cell(col_widths[2], 5.5, t_label, border=1, align="C")
         pdf.cell(col_widths[3], 5.5, (r.get("remark") or "")[:14], border=1, align="L")
-        dr_txt = "" if float(r["debit"] or 0) == 0 else r["debit"]
-        cr_txt = "" if float(r["credit"] or 0) == 0 else r["credit"]
+        dr_txt = "" if float(r["debit"] or 0) == 0 else _rs(r["debit"])
+        cr_txt = "" if float(r["credit"] or 0) == 0 else _rs(r["credit"])
         pdf.cell(col_widths[4], 5.5, dr_txt, border=1, align="R")
         pdf.cell(col_widths[5], 5.5, cr_txt, border=1, align="R")
-        pdf.cell(col_widths[6], 5.5, r["running_balance"], border=1, align="R")
+        pdf.cell(col_widths[6], 5.5, _rs(r["running_balance"]), border=1, align="R")
         pdf.ln()
 
     pdf.set_font("Helvetica", "B", 7.5)
     pdf.cell(col_widths[0] + col_widths[1] + col_widths[2] + col_widths[3], 6.5, "Closing Balance", border=1, align="R")
     pdf.set_font("Helvetica", "B", 8.0)
-    pdf.cell(col_widths[4], 6.5, data["total_debit"], border=1, align="R")
-    pdf.cell(col_widths[5], 6.5, data["total_credit"], border=1, align="R")
+    pdf.cell(col_widths[4], 6.5, _rs(data["total_debit"]), border=1, align="R")
+    pdf.cell(col_widths[5], 6.5, _rs(data["total_credit"]), border=1, align="R")
     pdf.set_font("Helvetica", "B", 10.0)
-    pdf.cell(col_widths[6], 6.5, data["closing_balance"], border=1, align="R")
+    pdf.cell(col_widths[6], 6.5, _rs(data["closing_balance"]), border=1, align="R")
     pdf.ln()
 
     pdf.output(str(output_path))
