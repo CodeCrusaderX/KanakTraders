@@ -15,6 +15,7 @@ from app.services.pdf_service import (
     generate_all_item_stock_pdf,
     generate_all_party_balance_pdf,
     generate_item_statement_pdf,
+    generate_parties_by_city_pdf,
     generate_party_statement_pdf,
 )
 
@@ -444,4 +445,60 @@ def get_item_stock_pdf():
     sort_by = request.args.get("sort", "name")
     data = _sort_item_stock(_build_all_item_stock_data(category_id), sort_by)
     pdf_path = generate_all_item_stock_pdf(data)
+    return jsonify({"filename": pdf_path.name, "url": f"/api/reports/{pdf_path.name}"})
+
+
+def _build_parties_by_city_data(city: Optional[str] = None) -> dict[str, Any]:
+    db = get_db()
+    all_cities_raw = db.query(Party.city).filter(Party.city.isnot(None)).distinct().all()
+    cities = sorted({c[0].strip() for c in all_cities_raw if c[0] and c[0].strip()}, key=lambda s: s.lower())
+
+    query = db.query(Party).order_by(func.lower(Party.party_name).asc())
+    city_clean = (city or "").strip()
+    if city_clean:
+        query = query.filter(func.lower(func.trim(Party.city)) == city_clean.lower())
+    parties = query.all()
+
+    sale_totals = dict(db.query(Sale.party_id, func.coalesce(func.sum(Sale.net_total), 0)).group_by(Sale.party_id).all())
+    receipt_totals = dict(db.query(Receipt.party_id, func.coalesce(func.sum(Receipt.amount), 0)).group_by(Receipt.party_id).all())
+    purchase_totals = dict(db.query(Purchase.party_id, func.coalesce(func.sum(Purchase.net_total), 0)).group_by(Purchase.party_id).all())
+    payment_totals = dict(db.query(Payment.party_id, func.coalesce(func.sum(Payment.amount), 0)).group_by(Payment.party_id).all())
+
+    rows: list[dict[str, Any]] = []
+    grand_total = Decimal("0.00")
+    for idx, p in enumerate(parties, start=1):
+        op = Decimal(p.opening_debit or 0) - Decimal(p.opening_credit or 0)
+        tot_sale = Decimal(sale_totals.get(p.id, 0) or 0)
+        tot_rec = Decimal(receipt_totals.get(p.id, 0) or 0)
+        tot_pur = Decimal(purchase_totals.get(p.id, 0) or 0)
+        tot_pay = Decimal(payment_totals.get(p.id, 0) or 0)
+        cur_bal = op + tot_sale - tot_rec - tot_pur + tot_pay
+        grand_total += cur_bal
+        rows.append(
+            {
+                "s_no": idx,
+                "party_id": p.id,
+                "party_name": p.party_name,
+                "address": p.address or "",
+                "city": p.city or "",
+                "state": p.state or "",
+                "mobile": p.mobile or "",
+                "current_balance": _fmt2(cur_bal),
+            }
+        )
+
+    return {"city": city_clean, "cities": cities, "rows": rows, "total_balance": _fmt2(grand_total)}
+
+
+@bp.get("/parties-by-city")
+def get_parties_by_city():
+    city = request.args.get("city", "").strip()
+    return jsonify(_build_parties_by_city_data(city))
+
+
+@bp.get("/parties-by-city/pdf")
+def get_parties_by_city_pdf():
+    city = request.args.get("city", "").strip()
+    data = _build_parties_by_city_data(city)
+    pdf_path = generate_parties_by_city_pdf(data)
     return jsonify({"filename": pdf_path.name, "url": f"/api/reports/{pdf_path.name}"})

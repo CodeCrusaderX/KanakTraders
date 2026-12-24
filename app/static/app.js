@@ -117,6 +117,7 @@ function switchView(viewName) {
   if (viewName === "whatsapp-inbox") loadWhatsAppInbox();
   else if (viewName === "party-statement" || viewName === "item-statement") populateStatementDatalists();
   else if (viewName === "all-party-balance") loadAllPartyBalance();
+  else if (viewName === "party-city") loadPartiesByCity();
   else if (viewName === "all-item-stock") loadAllItemStock();
 
   const firstId = VIEW_FIRST_INPUT[viewName];
@@ -1210,6 +1211,8 @@ $("rec-save").addEventListener("click", async () => {
   try {
     await api("/api/receipts", { method: "POST", body: JSON.stringify(getReceiptPayload()) });
     clearReceiptForm();
+    await loadNextBillNumbers();
+    $("rec-party-input").focus();
     showToast("Receipt saved");
   } catch (e) { showToast(e.message); }
 });
@@ -1296,6 +1299,8 @@ $("pay-save").addEventListener("click", async () => {
   try {
     await api("/api/payments", { method: "POST", body: JSON.stringify(getPaymentPayload()) });
     clearPaymentForm();
+    await loadNextBillNumbers();
+    $("pay-party-input").focus();
     showToast("Payment saved");
   } catch (e) { showToast(e.message); }
 });
@@ -1963,6 +1968,61 @@ $("apb-pdf-btn")?.addEventListener("click", async () => {
   try {
     const sortBy = $("apb-sort")?.value || "name";
     const res = await api(`/api/reports/party-balances/pdf?sort=${encodeURIComponent(sortBy)}`);
+    window.open(res.url, "_blank");
+  } catch (e) {
+    showToast(e.message);
+  }
+});
+
+// Party by City
+async function loadPartiesByCity() {
+  try {
+    const select = $("pc-city");
+    const selectedCity = select?.value || "";
+    const qs = selectedCity ? `?city=${encodeURIComponent(selectedCity)}` : "";
+    const data = await api(`/api/reports/parties-by-city${qs}`);
+
+    if (select && Array.isArray(data.cities)) {
+      const currentVal = select.value;
+      select.innerHTML = `<option value="">All Cities</option>` +
+        data.cities.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join("");
+      select.value = data.cities.includes(currentVal) ? currentVal : "";
+    }
+
+    const tbody = $("pc-tbody");
+    if (!tbody) return;
+    if (!data.rows || !data.rows.length) {
+      tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:#64748b;">No parties found</td></tr>`;
+      return;
+    }
+    tbody.innerHTML = data.rows.map((r) => `
+      <tr>
+        <td>${r.s_no}</td>
+        <td>${esc(r.party_name)}</td>
+        <td>${esc(r.address)}</td>
+        <td>${esc(r.city)}</td>
+        <td>${esc(r.state)}</td>
+        <td>${esc(r.mobile)}</td>
+        <td class="num">${esc(r.current_balance)}</td>
+      </tr>
+    `).join("") + `
+      <tr style="font-weight:700;background:#f8fafc;">
+        <td colspan="6" style="text-align:right;">Total Balance</td>
+        <td class="num">${esc(data.total_balance)}</td>
+      </tr>
+    `;
+  } catch (e) {
+    showToast(e.message);
+  }
+}
+
+$("pc-view-btn")?.addEventListener("click", () => loadPartiesByCity());
+$("pc-city")?.addEventListener("change", () => loadPartiesByCity());
+$("pc-pdf-btn")?.addEventListener("click", async () => {
+  try {
+    const city = $("pc-city")?.value || "";
+    const qs = city ? `?city=${encodeURIComponent(city)}` : "";
+    const res = await api(`/api/reports/parties-by-city/pdf${qs}`);
     window.open(res.url, "_blank");
   } catch (e) {
     showToast(e.message);

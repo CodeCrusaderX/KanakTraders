@@ -55,6 +55,7 @@
           <button type="button" class="nav-btn" data-view="purchase-report">Purchase Report</button>
           <button type="button" class="nav-btn" data-view="party-statement">Party Statement</button>
           <button type="button" class="nav-btn" data-view="all-party-balance">All Party Balance</button>
+          <button type="button" class="nav-btn" data-view="party-city">Party by City</button>
           <button type="button" class="nav-btn" data-view="item-statement">Item Statement</button>
           <button type="button" class="nav-btn" data-view="all-item-stock">All Item Stock</button>
           <button type="button" class="nav-btn" data-view="whatsapp-inbox">WhatsApp Inbox <span id="wa-unread-badge"></span></button>
@@ -714,6 +715,35 @@
             </tr>
           </thead>
           <tbody id="apb-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 10B. PARTY BY CITY -->
+    <section id="view-party-city" class="view-panel">
+      <div class="panel-title">Party by City</div>
+      <div class="action-bar" style="margin-top:0; margin-bottom:10px; display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+        <label for="pc-city" style="margin:0; font-weight:600;">City:</label>
+        <select id="pc-city" style="width:200px; height:34px; padding:0 8px; border:1px solid var(--border); border-radius:4px;">
+          <option value="">All Cities</option>
+        </select>
+        <button type="button" class="btn-action" id="pc-view-btn">View</button>
+        <button type="button" class="btn-action" id="pc-pdf-btn">Print PDF</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>S.No</th>
+              <th>Party Name</th>
+              <th>Address</th>
+              <th>City</th>
+              <th>State</th>
+              <th>Mobile</th>
+              <th class="num">Current Balance</th>
+            </tr>
+          </thead>
+          <tbody id="pc-tbody"></tbody>
         </table>
       </div>
     </section>

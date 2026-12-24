@@ -561,3 +561,55 @@ def generate_all_item_stock_pdf(data: dict) -> Path:
 
     pdf.output(str(output_path))
     return output_path
+
+
+def generate_parties_by_city_pdf(data: dict) -> Path:
+    """Generate full A4 (210mm x 297mm) Party by City PDF."""
+    REPORTS_DIR.mkdir(parents=True, exist_ok=True)
+    output_path = REPORTS_DIR / "Parties_By_City.pdf"
+
+    a4_usable_w = 190.0
+    pdf = _new_full_a4_pdf()
+    pdf.set_font("Helvetica", "B", 14)
+    city_label = data.get("city") or "All Cities"
+    pdf.cell(a4_usable_w, 8.0, f"PARTY BY CITY ({city_label})", new_x="LMARGIN", new_y="NEXT", align="C")
+    pdf.ln(3)
+
+    col_widths = [12.0, 44.0, 44.0, 24.0, 20.0, 22.0, 24.0]
+    headers = ["S.No", "Party Name", "Address", "City", "State", "Mobile", "Current Balance"]
+    pdf.set_fill_color(240, 243, 247)
+    pdf.set_font("Helvetica", "B", 8.5)
+    for w, h in zip(col_widths, headers):
+        align = "C" if h == "S.No" else ("R" if h == "Current Balance" else "L")
+        pdf.cell(w, 7.0, h, border=1, align=align, fill=True)
+    pdf.ln()
+
+    pdf.set_font("Helvetica", "", 8.0)
+    for r in data["rows"]:
+        name_lines = pdf.multi_cell(col_widths[1], 4.5, r["party_name"], dry_run=True, output="LINES") or [""]
+        addr_lines = pdf.multi_cell(col_widths[2], 4.5, r["address"], dry_run=True, output="LINES") or [""]
+        max_lines = max(len(name_lines), len(addr_lines))
+        row_h = max(6.0, max_lines * 4.5)
+        if pdf.get_y() + row_h > 285.0:
+            pdf.add_page()
+        x0, y0 = pdf.get_x(), pdf.get_y()
+        pdf.cell(col_widths[0], row_h, str(r["s_no"]), border=1, align="C")
+        pdf.set_xy(x0 + col_widths[0], y0)
+        pdf.multi_cell(col_widths[1], row_h / len(name_lines), "\n".join(name_lines), border=1, align="L")
+        pdf.set_xy(x0 + col_widths[0] + col_widths[1], y0)
+        pdf.multi_cell(col_widths[2], row_h / len(addr_lines), "\n".join(addr_lines), border=1, align="L")
+        pdf.set_xy(x0 + col_widths[0] + col_widths[1] + col_widths[2], y0)
+        pdf.cell(col_widths[3], row_h, r["city"][:16], border=1, align="L")
+        pdf.cell(col_widths[4], row_h, r["state"][:14], border=1, align="L")
+        pdf.cell(col_widths[5], row_h, r["mobile"][:15], border=1, align="L")
+        pdf.cell(col_widths[6], row_h, r["current_balance"], border=1, align="R")
+        pdf.set_xy(x0, y0 + row_h)
+
+    pdf.set_font("Helvetica", "B", 9.0)
+    pdf.set_fill_color(240, 243, 247)
+    pdf.cell(sum(col_widths[:-1]), 6.5, "Total Balance", border=1, align="R", fill=True)
+    pdf.cell(col_widths[-1], 6.5, data["total_balance"], border=1, align="R", fill=True)
+    pdf.ln()
+
+    pdf.output(str(output_path))
+    return output_path
