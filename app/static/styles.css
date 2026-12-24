@@ -995,3 +995,7 @@ tbody tr.clickable:hover {
 #view-item-statement, #view-all-item-stock { background: #e2e8f0; border: 2px solid #475569; }
 #view-item-statement .panel-title, #view-all-item-stock .panel-title { color: #1e293b; border-bottom: 2px solid #64748b; }
 #view-item-statement input, #view-item-statement select, #view-all-item-stock select { border: 2px solid #475569; }
+
+#view-party-city { background: #e0e7ff; border: 2px solid #4338ca; }
+#view-party-city .panel-title { color: #312e81; border-bottom: 2px solid #6366f1; }
+#view-party-city input { background: #eef2ff; border: 2px solid #4338ca; }

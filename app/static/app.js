@@ -1985,7 +1985,7 @@ async function loadPartiesByCity() {
     if (select && Array.isArray(data.cities)) {
       const currentVal = select.value;
       select.innerHTML = `<option value="">All Cities</option>` +
-        data.cities.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join("");
+        data.cities.map((c) => `<option value="${_esc(c)}">${_esc(c)}</option>`).join("");
       select.value = data.cities.includes(currentVal) ? currentVal : "";
     }
 
@@ -1998,17 +1998,17 @@ async function loadPartiesByCity() {
     tbody.innerHTML = data.rows.map((r) => `
       <tr>
         <td>${r.s_no}</td>
-        <td>${esc(r.party_name)}</td>
-        <td>${esc(r.address)}</td>
-        <td>${esc(r.city)}</td>
-        <td>${esc(r.state)}</td>
-        <td>${esc(r.mobile)}</td>
-        <td class="num">${esc(r.current_balance)}</td>
+        <td>${_esc(r.party_name)}</td>
+        <td>${_esc(r.address)}</td>
+        <td>${_esc(r.city)}</td>
+        <td>${_esc(r.state)}</td>
+        <td>${_esc(r.mobile)}</td>
+        <td class="num">${_esc(r.current_balance)}</td>
       </tr>
     `).join("") + `
       <tr style="font-weight:700;background:#f8fafc;">
         <td colspan="6" style="text-align:right;">Total Balance</td>
-        <td class="num">${esc(data.total_balance)}</td>
+        <td class="num">${_esc(data.total_balance)}</td>
       </tr>
     `;
   } catch (e) {
