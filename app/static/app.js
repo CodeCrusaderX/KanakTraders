@@ -1199,7 +1199,9 @@ function bindTxDetailReport(prefix, endpoint, viewName, sourceBodyId) {
         .map((r, i) => `<tr><td>${i + 1}</td><td>${fmtDate(r.bill_date)}</td><td>${r.bill_no}</td><td>${r.party_name}</td><td>${r.item_name}</td><td>${fmt2(r.qty)}</td><td>${fmt2(r.rate)}</td><td>${fmt2(r.amount)}</td></tr>`)
         .join("");
       $(`${prefix}-foot`).innerHTML = rows.length
-        ? `<tr><td colspan="5" style="text-align:right;">Total</td><td>${fmt2(data.total_qty)}</td><td></td><td>${fmt2(data.total_amount)}</td></tr>`
+        ? `<tr><td colspan="5" style="text-align:right;">Sub Total</td><td>${fmt2(data.total_qty)}</td><td></td><td>${fmt2(data.total_amount)}</td></tr>` +
+          `<tr><td colspan="7" style="text-align:right;">Adj.</td><td>${fmt2(data.total_adj)}</td></tr>` +
+          `<tr><td colspan="7" style="text-align:right;">Net Total</td><td>${fmt2(data.net_total ?? data.total_amount)}</td></tr>`
         : "";
     } catch (e) { showToast(e.message); }
   };

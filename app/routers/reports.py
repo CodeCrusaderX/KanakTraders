@@ -556,6 +556,8 @@ def _build_tx_details_data(
         if party:
             party_name = party.party_name
 
+    total_adj = sum((Decimal(tx.adj_amount or 0) for tx in txs), Decimal("0"))
+    net_total = total_amount + total_adj
     return {
         "bill_no": bill_no,
         "date_from": date_from.isoformat() if date_from else "",
@@ -564,6 +566,8 @@ def _build_tx_details_data(
         "rows": rows,
         "total_qty": _fmt2(total_qty),
         "total_amount": _fmt2(total_amount),
+        "total_adj": _fmt2(total_adj),
+        "net_total": _fmt2(net_total),
     }
 
 
