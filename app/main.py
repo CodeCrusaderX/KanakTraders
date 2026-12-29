@@ -74,6 +74,10 @@ def serve_report(filename: str):
 
 
 if __name__ == "__main__":
+    import threading
+    import webbrowser
+
     host = os.environ.get("KANAK_HOST", "127.0.0.1")
     port = int(os.environ.get("KANAK_PORT", "8765"))
+    threading.Timer(1.2, lambda: webbrowser.open(f"http://{host}:{port}")).start()
     app.run(host=host, port=port, debug=False)
