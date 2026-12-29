@@ -532,7 +532,12 @@ def _build_tx_details_data(
     rows: list[dict[str, str]] = []
     total_qty = Decimal("0.00")
     total_amount = Decimal("0.00")
+    total_adj = Decimal("0.00")
+    seen_tx_ids: set[int] = set()
     for it, tx in records:
+        if tx.id not in seen_tx_ids:
+            seen_tx_ids.add(tx.id)
+            total_adj += Decimal(tx.adj_amount or 0)
         qty = Decimal(it.qty or 0)
         rate = Decimal(it.rate or 0)
         amount = Decimal(it.amount or 0)
@@ -556,7 +561,6 @@ def _build_tx_details_data(
         if party:
             party_name = party.party_name
 
-    total_adj = sum((Decimal(tx.adj_amount or 0) for tx in txs), Decimal("0"))
     net_total = total_amount + total_adj
     return {
         "bill_no": bill_no,
