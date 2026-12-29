@@ -542,8 +542,8 @@ def _build_tx_details_data(
             {
                 "bill_date": tx.bill_date.isoformat(),
                 "bill_no": tx.bill_no,
-                "party_name": tx.party.party_name if tx.party else "",
-                "item_name": it.item.item_name if it.item else "",
+                "party_name": tx.party_name or "",
+                "item_name": it.item_name or "",
                 "qty": _fmt2(qty),
                 "rate": _fmt2(rate),
                 "amount": _fmt2(amount),

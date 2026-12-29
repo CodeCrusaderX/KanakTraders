@@ -1009,17 +1009,19 @@ tbody tr.clickable:hover {
 
 .bill-link {
   cursor: pointer;
-  font-weight: 600;
+  font-weight: 400;
   transition: color 0.18s ease, text-decoration-color 0.18s ease;
   text-decoration: underline;
   text-decoration-color: transparent;
 }
 #view-sale-report .bill-link:hover {
   color: #e11d48;
+  font-weight: 700;
   text-decoration-color: #e11d48;
 }
 #view-purchase-report .bill-link:hover {
   color: #9333ea;
+  font-weight: 700;
   text-decoration-color: #9333ea;
 }
 
