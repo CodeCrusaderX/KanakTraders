@@ -52,7 +52,9 @@
         <button type="button" class="nav-drop-btn">Report &#9662;</button>
         <div class="nav-drop-menu">
           <button type="button" class="nav-btn" data-view="sale-report">Sale Report</button>
+          <button type="button" class="nav-btn" data-view="sale-detail">Sale Detail</button>
           <button type="button" class="nav-btn" data-view="purchase-report">Purchase Report</button>
+          <button type="button" class="nav-btn" data-view="purchase-detail">Purchase Detail</button>
           <button type="button" class="nav-btn" data-view="party-statement">Party Statement</button>
           <button type="button" class="nav-btn" data-view="all-party-balance">All Party Balance</button>
           <button type="button" class="nav-btn" data-view="party-city">Party by City</button>
@@ -349,7 +351,10 @@
 
     <!-- 4. SALE REPORT -->
     <section id="view-sale-report" class="view-panel">
-      <div class="panel-title">Sale Report</div>
+      <div class="panel-title panel-title-flex">
+        <span>Sale Report</span>
+        <span class="panel-hint">To see detail of item click on Bill No.</span>
+      </div>
       <div class="filter-bar" style="margin-bottom: 8px;">
         <div class="filter-field" style="flex-direction: row; align-items: center; gap: 14px;">
           <label style="margin: 0; font-weight: 600;">Report Type:</label>
@@ -393,6 +398,50 @@
             </tr>
           </thead>
           <tbody id="sr-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 4B. SALE DETAIL -->
+    <section id="view-sale-detail" class="view-panel">
+      <div class="panel-title">Sale Detail</div>
+      <div class="filter-bar">
+        <div class="filter-field" style="width: 130px;">
+          <label for="sd-bill-no">Bill No.</label>
+          <input type="text" id="sd-bill-no" placeholder="All bills" />
+        </div>
+        <div class="filter-field">
+          <label for="sd-date-from">From Date</label>
+          <input type="date" id="sd-date-from" />
+        </div>
+        <div class="filter-field">
+          <label for="sd-date-to">To Date</label>
+          <input type="date" id="sd-date-to" />
+        </div>
+        <div class="filter-field" style="min-width: 220px;">
+          <label for="sd-party">Party</label>
+          <select id="sd-party"></select>
+        </div>
+        <button class="btn-action btn-primary" id="sd-view">View</button>
+        <button class="btn-action btn-success" id="sd-print">Print PDF</button>
+        <button class="btn-action" id="sd-clear">Clear</button>
+      </div>
+      <div class="list-box">
+        <table>
+          <thead>
+            <tr>
+              <th style="width: 55px;">S.No</th>
+              <th style="width: 105px;">Date</th>
+              <th style="width: 110px;">Bill No.</th>
+              <th>Party</th>
+              <th>Item</th>
+              <th style="width: 85px;">Qty.</th>
+              <th style="width: 95px;">Rate</th>
+              <th style="width: 110px;">Amount</th>
+            </tr>
+          </thead>
+          <tbody id="sd-body"></tbody>
+          <tfoot id="sd-foot"></tfoot>
         </table>
       </div>
     </section>
@@ -496,7 +545,10 @@
 
     <!-- 6. PURCHASE REPORT -->
     <section id="view-purchase-report" class="view-panel">
-      <div class="panel-title">Purchase Report</div>
+      <div class="panel-title panel-title-flex">
+        <span>Purchase Report</span>
+        <span class="panel-hint">To see detail of item click on Bill No.</span>
+      </div>
       <div class="filter-bar" style="margin-bottom: 8px;">
         <div class="filter-field" style="flex-direction: row; align-items: center; gap: 14px;">
           <label style="margin: 0; font-weight: 600;">Report Type:</label>
@@ -540,6 +592,50 @@
             </tr>
           </thead>
           <tbody id="pr-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 6B. PURCHASE DETAIL -->
+    <section id="view-purchase-detail" class="view-panel">
+      <div class="panel-title">Purchase Detail</div>
+      <div class="filter-bar">
+        <div class="filter-field" style="width: 130px;">
+          <label for="pd-bill-no">Bill No.</label>
+          <input type="text" id="pd-bill-no" placeholder="All bills" />
+        </div>
+        <div class="filter-field">
+          <label for="pd-date-from">From Date</label>
+          <input type="date" id="pd-date-from" />
+        </div>
+        <div class="filter-field">
+          <label for="pd-date-to">To Date</label>
+          <input type="date" id="pd-date-to" />
+        </div>
+        <div class="filter-field" style="min-width: 220px;">
+          <label for="pd-party">Party</label>
+          <select id="pd-party"></select>
+        </div>
+        <button class="btn-action btn-primary" id="pd-view">View</button>
+        <button class="btn-action btn-success" id="pd-print">Print PDF</button>
+        <button class="btn-action" id="pd-clear">Clear</button>
+      </div>
+      <div class="list-box">
+        <table>
+          <thead>
+            <tr>
+              <th style="width: 55px;">S.No</th>
+              <th style="width: 105px;">Date</th>
+              <th style="width: 110px;">Bill No.</th>
+              <th>Party</th>
+              <th>Item</th>
+              <th style="width: 85px;">Qty.</th>
+              <th style="width: 95px;">Rate</th>
+              <th style="width: 110px;">Amount</th>
+            </tr>
+          </thead>
+          <tbody id="pd-body"></tbody>
+          <tfoot id="pd-foot"></tfoot>
         </table>
       </div>
     </section>

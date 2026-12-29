@@ -147,6 +147,83 @@ def generate_sale_pdf(
     return output_path
 
 
+def _generate_tx_details_pdf(data: dict, title: str, filename_prefix: str) -> Path:
+    """Generate a full A4 PDF for Sale Detail or Purchase Detail reports."""
+    output_path = PDF_OUTPUT_DIR / f"{filename_prefix}_{uuid.uuid4().hex[:8]}.pdf"
+    pdf = _new_full_a4_pdf()
+    pdf.add_page()
+
+    pdf.set_font("Helvetica", "B", 13.0)
+    pdf.cell(0, 7, f"Kanak Traders - {title}", new_x="LMARGIN", new_y="NEXT", align="C")
+
+    filters = []
+    if data.get("bill_no"):
+        filters.append(f"Bill No: {data['bill_no']}")
+    if data.get("date_from"):
+        filters.append(f"From: {_fmt_date(data['date_from'])}")
+    if data.get("date_to"):
+        filters.append(f"To: {_fmt_date(data['date_to'])}")
+    if data.get("party_name"):
+        filters.append(f"Party: {data['party_name']}")
+    if filters:
+        pdf.set_font("Helvetica", "", 8.5)
+        pdf.cell(0, 5, " | ".join(filters), new_x="LMARGIN", new_y="NEXT", align="C")
+    pdf.ln(2)
+
+    col_widths = [12, 22, 22, 42, 42, 16, 16, 18]
+    headers = ["S.No", "Date", "Bill No.", "Party", "Item", "Qty.", "Rate", "Amount"]
+    aligns = ["C", "C", "C", "L", "L", "R", "R", "R"]
+
+    def _draw_header():
+        pdf.set_font("Helvetica", "B", 8.5)
+        pdf.set_fill_color(230, 236, 245)
+        for w, h, a in zip(col_widths, headers, aligns):
+            pdf.cell(w, 6.5, h, border=1, align=a, fill=True)
+        pdf.ln()
+
+    _draw_header()
+    pdf.set_font("Helvetica", "", 8.0)
+
+    for idx, r in enumerate(data.get("rows", []), start=1):
+        if pdf.get_y() > 272:
+            pdf.add_page()
+            _draw_header()
+            pdf.set_font("Helvetica", "", 8.0)
+
+        vals = [
+            str(idx),
+            _fmt_date(r.get("bill_date")),
+            str(r.get("bill_no", ""))[:14],
+            str(r.get("party_name", ""))[:26],
+            str(r.get("item_name", ""))[:26],
+            str(r.get("qty", "0.00")),
+            str(r.get("rate", "0.00")),
+            str(r.get("amount", "0.00")),
+        ]
+        for w, v, a in zip(col_widths, vals, aligns):
+            pdf.cell(w, 5.8, v, border=1, align=a)
+        pdf.ln()
+
+    pdf.set_font("Helvetica", "B", 8.5)
+    pdf.set_fill_color(240, 243, 247)
+    pdf.cell(sum(col_widths[:5]), 6.5, "Total", border=1, align="R", fill=True)
+    pdf.cell(col_widths[5], 6.5, str(data.get("total_qty", "0.00")), border=1, align="R", fill=True)
+    pdf.cell(col_widths[6], 6.5, "", border=1, align="R", fill=True)
+    pdf.cell(col_widths[7], 6.5, str(data.get("total_amount", "0.00")), border=1, align="R", fill=True)
+    pdf.ln()
+
+    pdf.output(str(output_path))
+    return output_path
+
+
+def generate_sale_details_pdf(data: dict) -> Path:
+    return _generate_tx_details_pdf(data, "Sale Detail Report", "sale_details")
+
+
+def generate_purchase_details_pdf(data: dict) -> Path:
+    return _generate_tx_details_pdf(data, "Purchase Detail Report", "purchase_details")
+
+
 def generate_purchase_pdf(purchase) -> Path:
     """Generate 1/4th A4 Purchase Bill PDF (no Kanak Traders branding)."""
     REPORTS_DIR.mkdir(parents=True, exist_ok=True)
@@ -199,6 +276,83 @@ def generate_purchase_pdf(purchase) -> Path:
 
     pdf.output(str(output_path))
     return output_path
+
+
+def _generate_tx_details_pdf(data: dict, title: str, filename_prefix: str) -> Path:
+    """Generate a full A4 PDF for Sale Detail or Purchase Detail reports."""
+    output_path = PDF_OUTPUT_DIR / f"{filename_prefix}_{uuid.uuid4().hex[:8]}.pdf"
+    pdf = _new_full_a4_pdf()
+    pdf.add_page()
+
+    pdf.set_font("Helvetica", "B", 13.0)
+    pdf.cell(0, 7, f"Kanak Traders - {title}", new_x="LMARGIN", new_y="NEXT", align="C")
+
+    filters = []
+    if data.get("bill_no"):
+        filters.append(f"Bill No: {data['bill_no']}")
+    if data.get("date_from"):
+        filters.append(f"From: {_fmt_date(data['date_from'])}")
+    if data.get("date_to"):
+        filters.append(f"To: {_fmt_date(data['date_to'])}")
+    if data.get("party_name"):
+        filters.append(f"Party: {data['party_name']}")
+    if filters:
+        pdf.set_font("Helvetica", "", 8.5)
+        pdf.cell(0, 5, " | ".join(filters), new_x="LMARGIN", new_y="NEXT", align="C")
+    pdf.ln(2)
+
+    col_widths = [12, 22, 22, 42, 42, 16, 16, 18]
+    headers = ["S.No", "Date", "Bill No.", "Party", "Item", "Qty.", "Rate", "Amount"]
+    aligns = ["C", "C", "C", "L", "L", "R", "R", "R"]
+
+    def _draw_header():
+        pdf.set_font("Helvetica", "B", 8.5)
+        pdf.set_fill_color(230, 236, 245)
+        for w, h, a in zip(col_widths, headers, aligns):
+            pdf.cell(w, 6.5, h, border=1, align=a, fill=True)
+        pdf.ln()
+
+    _draw_header()
+    pdf.set_font("Helvetica", "", 8.0)
+
+    for idx, r in enumerate(data.get("rows", []), start=1):
+        if pdf.get_y() > 272:
+            pdf.add_page()
+            _draw_header()
+            pdf.set_font("Helvetica", "", 8.0)
+
+        vals = [
+            str(idx),
+            _fmt_date(r.get("bill_date")),
+            str(r.get("bill_no", ""))[:14],
+            str(r.get("party_name", ""))[:26],
+            str(r.get("item_name", ""))[:26],
+            str(r.get("qty", "0.00")),
+            str(r.get("rate", "0.00")),
+            str(r.get("amount", "0.00")),
+        ]
+        for w, v, a in zip(col_widths, vals, aligns):
+            pdf.cell(w, 5.8, v, border=1, align=a)
+        pdf.ln()
+
+    pdf.set_font("Helvetica", "B", 8.5)
+    pdf.set_fill_color(240, 243, 247)
+    pdf.cell(sum(col_widths[:5]), 6.5, "Total", border=1, align="R", fill=True)
+    pdf.cell(col_widths[5], 6.5, str(data.get("total_qty", "0.00")), border=1, align="R", fill=True)
+    pdf.cell(col_widths[6], 6.5, "", border=1, align="R", fill=True)
+    pdf.cell(col_widths[7], 6.5, str(data.get("total_amount", "0.00")), border=1, align="R", fill=True)
+    pdf.ln()
+
+    pdf.output(str(output_path))
+    return output_path
+
+
+def generate_sale_details_pdf(data: dict) -> Path:
+    return _generate_tx_details_pdf(data, "Sale Detail Report", "sale_details")
+
+
+def generate_purchase_details_pdf(data: dict) -> Path:
+    return _generate_tx_details_pdf(data, "Purchase Detail Report", "purchase_details")
 
 
 def generate_report_pdf(
@@ -266,6 +420,83 @@ def generate_report_pdf(
     return output_path
 
 
+def _generate_tx_details_pdf(data: dict, title: str, filename_prefix: str) -> Path:
+    """Generate a full A4 PDF for Sale Detail or Purchase Detail reports."""
+    output_path = PDF_OUTPUT_DIR / f"{filename_prefix}_{uuid.uuid4().hex[:8]}.pdf"
+    pdf = _new_full_a4_pdf()
+    pdf.add_page()
+
+    pdf.set_font("Helvetica", "B", 13.0)
+    pdf.cell(0, 7, f"Kanak Traders - {title}", new_x="LMARGIN", new_y="NEXT", align="C")
+
+    filters = []
+    if data.get("bill_no"):
+        filters.append(f"Bill No: {data['bill_no']}")
+    if data.get("date_from"):
+        filters.append(f"From: {_fmt_date(data['date_from'])}")
+    if data.get("date_to"):
+        filters.append(f"To: {_fmt_date(data['date_to'])}")
+    if data.get("party_name"):
+        filters.append(f"Party: {data['party_name']}")
+    if filters:
+        pdf.set_font("Helvetica", "", 8.5)
+        pdf.cell(0, 5, " | ".join(filters), new_x="LMARGIN", new_y="NEXT", align="C")
+    pdf.ln(2)
+
+    col_widths = [12, 22, 22, 42, 42, 16, 16, 18]
+    headers = ["S.No", "Date", "Bill No.", "Party", "Item", "Qty.", "Rate", "Amount"]
+    aligns = ["C", "C", "C", "L", "L", "R", "R", "R"]
+
+    def _draw_header():
+        pdf.set_font("Helvetica", "B", 8.5)
+        pdf.set_fill_color(230, 236, 245)
+        for w, h, a in zip(col_widths, headers, aligns):
+            pdf.cell(w, 6.5, h, border=1, align=a, fill=True)
+        pdf.ln()
+
+    _draw_header()
+    pdf.set_font("Helvetica", "", 8.0)
+
+    for idx, r in enumerate(data.get("rows", []), start=1):
+        if pdf.get_y() > 272:
+            pdf.add_page()
+            _draw_header()
+            pdf.set_font("Helvetica", "", 8.0)
+
+        vals = [
+            str(idx),
+            _fmt_date(r.get("bill_date")),
+            str(r.get("bill_no", ""))[:14],
+            str(r.get("party_name", ""))[:26],
+            str(r.get("item_name", ""))[:26],
+            str(r.get("qty", "0.00")),
+            str(r.get("rate", "0.00")),
+            str(r.get("amount", "0.00")),
+        ]
+        for w, v, a in zip(col_widths, vals, aligns):
+            pdf.cell(w, 5.8, v, border=1, align=a)
+        pdf.ln()
+
+    pdf.set_font("Helvetica", "B", 8.5)
+    pdf.set_fill_color(240, 243, 247)
+    pdf.cell(sum(col_widths[:5]), 6.5, "Total", border=1, align="R", fill=True)
+    pdf.cell(col_widths[5], 6.5, str(data.get("total_qty", "0.00")), border=1, align="R", fill=True)
+    pdf.cell(col_widths[6], 6.5, "", border=1, align="R", fill=True)
+    pdf.cell(col_widths[7], 6.5, str(data.get("total_amount", "0.00")), border=1, align="R", fill=True)
+    pdf.ln()
+
+    pdf.output(str(output_path))
+    return output_path
+
+
+def generate_sale_details_pdf(data: dict) -> Path:
+    return _generate_tx_details_pdf(data, "Sale Detail Report", "sale_details")
+
+
+def generate_purchase_details_pdf(data: dict) -> Path:
+    return _generate_tx_details_pdf(data, "Purchase Detail Report", "purchase_details")
+
+
 def generate_voucher_pdf(
     title: str,
     voucher_no: str,
@@ -304,6 +535,83 @@ def generate_voucher_pdf(
 
     pdf.output(str(output_path))
     return output_path
+
+
+def _generate_tx_details_pdf(data: dict, title: str, filename_prefix: str) -> Path:
+    """Generate a full A4 PDF for Sale Detail or Purchase Detail reports."""
+    output_path = PDF_OUTPUT_DIR / f"{filename_prefix}_{uuid.uuid4().hex[:8]}.pdf"
+    pdf = _new_full_a4_pdf()
+    pdf.add_page()
+
+    pdf.set_font("Helvetica", "B", 13.0)
+    pdf.cell(0, 7, f"Kanak Traders - {title}", new_x="LMARGIN", new_y="NEXT", align="C")
+
+    filters = []
+    if data.get("bill_no"):
+        filters.append(f"Bill No: {data['bill_no']}")
+    if data.get("date_from"):
+        filters.append(f"From: {_fmt_date(data['date_from'])}")
+    if data.get("date_to"):
+        filters.append(f"To: {_fmt_date(data['date_to'])}")
+    if data.get("party_name"):
+        filters.append(f"Party: {data['party_name']}")
+    if filters:
+        pdf.set_font("Helvetica", "", 8.5)
+        pdf.cell(0, 5, " | ".join(filters), new_x="LMARGIN", new_y="NEXT", align="C")
+    pdf.ln(2)
+
+    col_widths = [12, 22, 22, 42, 42, 16, 16, 18]
+    headers = ["S.No", "Date", "Bill No.", "Party", "Item", "Qty.", "Rate", "Amount"]
+    aligns = ["C", "C", "C", "L", "L", "R", "R", "R"]
+
+    def _draw_header():
+        pdf.set_font("Helvetica", "B", 8.5)
+        pdf.set_fill_color(230, 236, 245)
+        for w, h, a in zip(col_widths, headers, aligns):
+            pdf.cell(w, 6.5, h, border=1, align=a, fill=True)
+        pdf.ln()
+
+    _draw_header()
+    pdf.set_font("Helvetica", "", 8.0)
+
+    for idx, r in enumerate(data.get("rows", []), start=1):
+        if pdf.get_y() > 272:
+            pdf.add_page()
+            _draw_header()
+            pdf.set_font("Helvetica", "", 8.0)
+
+        vals = [
+            str(idx),
+            _fmt_date(r.get("bill_date")),
+            str(r.get("bill_no", ""))[:14],
+            str(r.get("party_name", ""))[:26],
+            str(r.get("item_name", ""))[:26],
+            str(r.get("qty", "0.00")),
+            str(r.get("rate", "0.00")),
+            str(r.get("amount", "0.00")),
+        ]
+        for w, v, a in zip(col_widths, vals, aligns):
+            pdf.cell(w, 5.8, v, border=1, align=a)
+        pdf.ln()
+
+    pdf.set_font("Helvetica", "B", 8.5)
+    pdf.set_fill_color(240, 243, 247)
+    pdf.cell(sum(col_widths[:5]), 6.5, "Total", border=1, align="R", fill=True)
+    pdf.cell(col_widths[5], 6.5, str(data.get("total_qty", "0.00")), border=1, align="R", fill=True)
+    pdf.cell(col_widths[6], 6.5, "", border=1, align="R", fill=True)
+    pdf.cell(col_widths[7], 6.5, str(data.get("total_amount", "0.00")), border=1, align="R", fill=True)
+    pdf.ln()
+
+    pdf.output(str(output_path))
+    return output_path
+
+
+def generate_sale_details_pdf(data: dict) -> Path:
+    return _generate_tx_details_pdf(data, "Sale Detail Report", "sale_details")
+
+
+def generate_purchase_details_pdf(data: dict) -> Path:
+    return _generate_tx_details_pdf(data, "Purchase Detail Report", "purchase_details")
 
 
 def generate_party_statement_pdf(data: dict) -> Path:
@@ -379,6 +687,83 @@ def generate_party_statement_pdf(data: dict) -> Path:
     return output_path
 
 
+def _generate_tx_details_pdf(data: dict, title: str, filename_prefix: str) -> Path:
+    """Generate a full A4 PDF for Sale Detail or Purchase Detail reports."""
+    output_path = PDF_OUTPUT_DIR / f"{filename_prefix}_{uuid.uuid4().hex[:8]}.pdf"
+    pdf = _new_full_a4_pdf()
+    pdf.add_page()
+
+    pdf.set_font("Helvetica", "B", 13.0)
+    pdf.cell(0, 7, f"Kanak Traders - {title}", new_x="LMARGIN", new_y="NEXT", align="C")
+
+    filters = []
+    if data.get("bill_no"):
+        filters.append(f"Bill No: {data['bill_no']}")
+    if data.get("date_from"):
+        filters.append(f"From: {_fmt_date(data['date_from'])}")
+    if data.get("date_to"):
+        filters.append(f"To: {_fmt_date(data['date_to'])}")
+    if data.get("party_name"):
+        filters.append(f"Party: {data['party_name']}")
+    if filters:
+        pdf.set_font("Helvetica", "", 8.5)
+        pdf.cell(0, 5, " | ".join(filters), new_x="LMARGIN", new_y="NEXT", align="C")
+    pdf.ln(2)
+
+    col_widths = [12, 22, 22, 42, 42, 16, 16, 18]
+    headers = ["S.No", "Date", "Bill No.", "Party", "Item", "Qty.", "Rate", "Amount"]
+    aligns = ["C", "C", "C", "L", "L", "R", "R", "R"]
+
+    def _draw_header():
+        pdf.set_font("Helvetica", "B", 8.5)
+        pdf.set_fill_color(230, 236, 245)
+        for w, h, a in zip(col_widths, headers, aligns):
+            pdf.cell(w, 6.5, h, border=1, align=a, fill=True)
+        pdf.ln()
+
+    _draw_header()
+    pdf.set_font("Helvetica", "", 8.0)
+
+    for idx, r in enumerate(data.get("rows", []), start=1):
+        if pdf.get_y() > 272:
+            pdf.add_page()
+            _draw_header()
+            pdf.set_font("Helvetica", "", 8.0)
+
+        vals = [
+            str(idx),
+            _fmt_date(r.get("bill_date")),
+            str(r.get("bill_no", ""))[:14],
+            str(r.get("party_name", ""))[:26],
+            str(r.get("item_name", ""))[:26],
+            str(r.get("qty", "0.00")),
+            str(r.get("rate", "0.00")),
+            str(r.get("amount", "0.00")),
+        ]
+        for w, v, a in zip(col_widths, vals, aligns):
+            pdf.cell(w, 5.8, v, border=1, align=a)
+        pdf.ln()
+
+    pdf.set_font("Helvetica", "B", 8.5)
+    pdf.set_fill_color(240, 243, 247)
+    pdf.cell(sum(col_widths[:5]), 6.5, "Total", border=1, align="R", fill=True)
+    pdf.cell(col_widths[5], 6.5, str(data.get("total_qty", "0.00")), border=1, align="R", fill=True)
+    pdf.cell(col_widths[6], 6.5, "", border=1, align="R", fill=True)
+    pdf.cell(col_widths[7], 6.5, str(data.get("total_amount", "0.00")), border=1, align="R", fill=True)
+    pdf.ln()
+
+    pdf.output(str(output_path))
+    return output_path
+
+
+def generate_sale_details_pdf(data: dict) -> Path:
+    return _generate_tx_details_pdf(data, "Sale Detail Report", "sale_details")
+
+
+def generate_purchase_details_pdf(data: dict) -> Path:
+    return _generate_tx_details_pdf(data, "Purchase Detail Report", "purchase_details")
+
+
 def generate_all_party_balance_pdf(data: dict) -> Path:
     """Generate full A4 (210mm x 297mm) All Party Balance PDF."""
     REPORTS_DIR.mkdir(parents=True, exist_ok=True)
@@ -428,6 +813,83 @@ def generate_all_party_balance_pdf(data: dict) -> Path:
     return output_path
 
 
+def _generate_tx_details_pdf(data: dict, title: str, filename_prefix: str) -> Path:
+    """Generate a full A4 PDF for Sale Detail or Purchase Detail reports."""
+    output_path = PDF_OUTPUT_DIR / f"{filename_prefix}_{uuid.uuid4().hex[:8]}.pdf"
+    pdf = _new_full_a4_pdf()
+    pdf.add_page()
+
+    pdf.set_font("Helvetica", "B", 13.0)
+    pdf.cell(0, 7, f"Kanak Traders - {title}", new_x="LMARGIN", new_y="NEXT", align="C")
+
+    filters = []
+    if data.get("bill_no"):
+        filters.append(f"Bill No: {data['bill_no']}")
+    if data.get("date_from"):
+        filters.append(f"From: {_fmt_date(data['date_from'])}")
+    if data.get("date_to"):
+        filters.append(f"To: {_fmt_date(data['date_to'])}")
+    if data.get("party_name"):
+        filters.append(f"Party: {data['party_name']}")
+    if filters:
+        pdf.set_font("Helvetica", "", 8.5)
+        pdf.cell(0, 5, " | ".join(filters), new_x="LMARGIN", new_y="NEXT", align="C")
+    pdf.ln(2)
+
+    col_widths = [12, 22, 22, 42, 42, 16, 16, 18]
+    headers = ["S.No", "Date", "Bill No.", "Party", "Item", "Qty.", "Rate", "Amount"]
+    aligns = ["C", "C", "C", "L", "L", "R", "R", "R"]
+
+    def _draw_header():
+        pdf.set_font("Helvetica", "B", 8.5)
+        pdf.set_fill_color(230, 236, 245)
+        for w, h, a in zip(col_widths, headers, aligns):
+            pdf.cell(w, 6.5, h, border=1, align=a, fill=True)
+        pdf.ln()
+
+    _draw_header()
+    pdf.set_font("Helvetica", "", 8.0)
+
+    for idx, r in enumerate(data.get("rows", []), start=1):
+        if pdf.get_y() > 272:
+            pdf.add_page()
+            _draw_header()
+            pdf.set_font("Helvetica", "", 8.0)
+
+        vals = [
+            str(idx),
+            _fmt_date(r.get("bill_date")),
+            str(r.get("bill_no", ""))[:14],
+            str(r.get("party_name", ""))[:26],
+            str(r.get("item_name", ""))[:26],
+            str(r.get("qty", "0.00")),
+            str(r.get("rate", "0.00")),
+            str(r.get("amount", "0.00")),
+        ]
+        for w, v, a in zip(col_widths, vals, aligns):
+            pdf.cell(w, 5.8, v, border=1, align=a)
+        pdf.ln()
+
+    pdf.set_font("Helvetica", "B", 8.5)
+    pdf.set_fill_color(240, 243, 247)
+    pdf.cell(sum(col_widths[:5]), 6.5, "Total", border=1, align="R", fill=True)
+    pdf.cell(col_widths[5], 6.5, str(data.get("total_qty", "0.00")), border=1, align="R", fill=True)
+    pdf.cell(col_widths[6], 6.5, "", border=1, align="R", fill=True)
+    pdf.cell(col_widths[7], 6.5, str(data.get("total_amount", "0.00")), border=1, align="R", fill=True)
+    pdf.ln()
+
+    pdf.output(str(output_path))
+    return output_path
+
+
+def generate_sale_details_pdf(data: dict) -> Path:
+    return _generate_tx_details_pdf(data, "Sale Detail Report", "sale_details")
+
+
+def generate_purchase_details_pdf(data: dict) -> Path:
+    return _generate_tx_details_pdf(data, "Purchase Detail Report", "purchase_details")
+
+
 def generate_item_statement_pdf(data: dict) -> Path:
     """Generate 1/4th A4 Item Statement PDF."""
     REPORTS_DIR.mkdir(parents=True, exist_ok=True)
@@ -474,6 +936,83 @@ def generate_item_statement_pdf(data: dict) -> Path:
 
     pdf.output(str(output_path))
     return output_path
+
+
+def _generate_tx_details_pdf(data: dict, title: str, filename_prefix: str) -> Path:
+    """Generate a full A4 PDF for Sale Detail or Purchase Detail reports."""
+    output_path = PDF_OUTPUT_DIR / f"{filename_prefix}_{uuid.uuid4().hex[:8]}.pdf"
+    pdf = _new_full_a4_pdf()
+    pdf.add_page()
+
+    pdf.set_font("Helvetica", "B", 13.0)
+    pdf.cell(0, 7, f"Kanak Traders - {title}", new_x="LMARGIN", new_y="NEXT", align="C")
+
+    filters = []
+    if data.get("bill_no"):
+        filters.append(f"Bill No: {data['bill_no']}")
+    if data.get("date_from"):
+        filters.append(f"From: {_fmt_date(data['date_from'])}")
+    if data.get("date_to"):
+        filters.append(f"To: {_fmt_date(data['date_to'])}")
+    if data.get("party_name"):
+        filters.append(f"Party: {data['party_name']}")
+    if filters:
+        pdf.set_font("Helvetica", "", 8.5)
+        pdf.cell(0, 5, " | ".join(filters), new_x="LMARGIN", new_y="NEXT", align="C")
+    pdf.ln(2)
+
+    col_widths = [12, 22, 22, 42, 42, 16, 16, 18]
+    headers = ["S.No", "Date", "Bill No.", "Party", "Item", "Qty.", "Rate", "Amount"]
+    aligns = ["C", "C", "C", "L", "L", "R", "R", "R"]
+
+    def _draw_header():
+        pdf.set_font("Helvetica", "B", 8.5)
+        pdf.set_fill_color(230, 236, 245)
+        for w, h, a in zip(col_widths, headers, aligns):
+            pdf.cell(w, 6.5, h, border=1, align=a, fill=True)
+        pdf.ln()
+
+    _draw_header()
+    pdf.set_font("Helvetica", "", 8.0)
+
+    for idx, r in enumerate(data.get("rows", []), start=1):
+        if pdf.get_y() > 272:
+            pdf.add_page()
+            _draw_header()
+            pdf.set_font("Helvetica", "", 8.0)
+
+        vals = [
+            str(idx),
+            _fmt_date(r.get("bill_date")),
+            str(r.get("bill_no", ""))[:14],
+            str(r.get("party_name", ""))[:26],
+            str(r.get("item_name", ""))[:26],
+            str(r.get("qty", "0.00")),
+            str(r.get("rate", "0.00")),
+            str(r.get("amount", "0.00")),
+        ]
+        for w, v, a in zip(col_widths, vals, aligns):
+            pdf.cell(w, 5.8, v, border=1, align=a)
+        pdf.ln()
+
+    pdf.set_font("Helvetica", "B", 8.5)
+    pdf.set_fill_color(240, 243, 247)
+    pdf.cell(sum(col_widths[:5]), 6.5, "Total", border=1, align="R", fill=True)
+    pdf.cell(col_widths[5], 6.5, str(data.get("total_qty", "0.00")), border=1, align="R", fill=True)
+    pdf.cell(col_widths[6], 6.5, "", border=1, align="R", fill=True)
+    pdf.cell(col_widths[7], 6.5, str(data.get("total_amount", "0.00")), border=1, align="R", fill=True)
+    pdf.ln()
+
+    pdf.output(str(output_path))
+    return output_path
+
+
+def generate_sale_details_pdf(data: dict) -> Path:
+    return _generate_tx_details_pdf(data, "Sale Detail Report", "sale_details")
+
+
+def generate_purchase_details_pdf(data: dict) -> Path:
+    return _generate_tx_details_pdf(data, "Purchase Detail Report", "purchase_details")
 
 
 def generate_all_item_stock_pdf(data: dict) -> Path:
@@ -563,6 +1102,83 @@ def generate_all_item_stock_pdf(data: dict) -> Path:
     return output_path
 
 
+def _generate_tx_details_pdf(data: dict, title: str, filename_prefix: str) -> Path:
+    """Generate a full A4 PDF for Sale Detail or Purchase Detail reports."""
+    output_path = PDF_OUTPUT_DIR / f"{filename_prefix}_{uuid.uuid4().hex[:8]}.pdf"
+    pdf = _new_full_a4_pdf()
+    pdf.add_page()
+
+    pdf.set_font("Helvetica", "B", 13.0)
+    pdf.cell(0, 7, f"Kanak Traders - {title}", new_x="LMARGIN", new_y="NEXT", align="C")
+
+    filters = []
+    if data.get("bill_no"):
+        filters.append(f"Bill No: {data['bill_no']}")
+    if data.get("date_from"):
+        filters.append(f"From: {_fmt_date(data['date_from'])}")
+    if data.get("date_to"):
+        filters.append(f"To: {_fmt_date(data['date_to'])}")
+    if data.get("party_name"):
+        filters.append(f"Party: {data['party_name']}")
+    if filters:
+        pdf.set_font("Helvetica", "", 8.5)
+        pdf.cell(0, 5, " | ".join(filters), new_x="LMARGIN", new_y="NEXT", align="C")
+    pdf.ln(2)
+
+    col_widths = [12, 22, 22, 42, 42, 16, 16, 18]
+    headers = ["S.No", "Date", "Bill No.", "Party", "Item", "Qty.", "Rate", "Amount"]
+    aligns = ["C", "C", "C", "L", "L", "R", "R", "R"]
+
+    def _draw_header():
+        pdf.set_font("Helvetica", "B", 8.5)
+        pdf.set_fill_color(230, 236, 245)
+        for w, h, a in zip(col_widths, headers, aligns):
+            pdf.cell(w, 6.5, h, border=1, align=a, fill=True)
+        pdf.ln()
+
+    _draw_header()
+    pdf.set_font("Helvetica", "", 8.0)
+
+    for idx, r in enumerate(data.get("rows", []), start=1):
+        if pdf.get_y() > 272:
+            pdf.add_page()
+            _draw_header()
+            pdf.set_font("Helvetica", "", 8.0)
+
+        vals = [
+            str(idx),
+            _fmt_date(r.get("bill_date")),
+            str(r.get("bill_no", ""))[:14],
+            str(r.get("party_name", ""))[:26],
+            str(r.get("item_name", ""))[:26],
+            str(r.get("qty", "0.00")),
+            str(r.get("rate", "0.00")),
+            str(r.get("amount", "0.00")),
+        ]
+        for w, v, a in zip(col_widths, vals, aligns):
+            pdf.cell(w, 5.8, v, border=1, align=a)
+        pdf.ln()
+
+    pdf.set_font("Helvetica", "B", 8.5)
+    pdf.set_fill_color(240, 243, 247)
+    pdf.cell(sum(col_widths[:5]), 6.5, "Total", border=1, align="R", fill=True)
+    pdf.cell(col_widths[5], 6.5, str(data.get("total_qty", "0.00")), border=1, align="R", fill=True)
+    pdf.cell(col_widths[6], 6.5, "", border=1, align="R", fill=True)
+    pdf.cell(col_widths[7], 6.5, str(data.get("total_amount", "0.00")), border=1, align="R", fill=True)
+    pdf.ln()
+
+    pdf.output(str(output_path))
+    return output_path
+
+
+def generate_sale_details_pdf(data: dict) -> Path:
+    return _generate_tx_details_pdf(data, "Sale Detail Report", "sale_details")
+
+
+def generate_purchase_details_pdf(data: dict) -> Path:
+    return _generate_tx_details_pdf(data, "Purchase Detail Report", "purchase_details")
+
+
 def generate_parties_by_city_pdf(data: dict) -> Path:
     """Generate full A4 (210mm x 297mm) Party by City PDF."""
     REPORTS_DIR.mkdir(parents=True, exist_ok=True)
@@ -613,3 +1229,80 @@ def generate_parties_by_city_pdf(data: dict) -> Path:
 
     pdf.output(str(output_path))
     return output_path
+
+
+def _generate_tx_details_pdf(data: dict, title: str, filename_prefix: str) -> Path:
+    """Generate a full A4 PDF for Sale Detail or Purchase Detail reports."""
+    output_path = PDF_OUTPUT_DIR / f"{filename_prefix}_{uuid.uuid4().hex[:8]}.pdf"
+    pdf = _new_full_a4_pdf()
+    pdf.add_page()
+
+    pdf.set_font("Helvetica", "B", 13.0)
+    pdf.cell(0, 7, f"Kanak Traders - {title}", new_x="LMARGIN", new_y="NEXT", align="C")
+
+    filters = []
+    if data.get("bill_no"):
+        filters.append(f"Bill No: {data['bill_no']}")
+    if data.get("date_from"):
+        filters.append(f"From: {_fmt_date(data['date_from'])}")
+    if data.get("date_to"):
+        filters.append(f"To: {_fmt_date(data['date_to'])}")
+    if data.get("party_name"):
+        filters.append(f"Party: {data['party_name']}")
+    if filters:
+        pdf.set_font("Helvetica", "", 8.5)
+        pdf.cell(0, 5, " | ".join(filters), new_x="LMARGIN", new_y="NEXT", align="C")
+    pdf.ln(2)
+
+    col_widths = [12, 22, 22, 42, 42, 16, 16, 18]
+    headers = ["S.No", "Date", "Bill No.", "Party", "Item", "Qty.", "Rate", "Amount"]
+    aligns = ["C", "C", "C", "L", "L", "R", "R", "R"]
+
+    def _draw_header():
+        pdf.set_font("Helvetica", "B", 8.5)
+        pdf.set_fill_color(230, 236, 245)
+        for w, h, a in zip(col_widths, headers, aligns):
+            pdf.cell(w, 6.5, h, border=1, align=a, fill=True)
+        pdf.ln()
+
+    _draw_header()
+    pdf.set_font("Helvetica", "", 8.0)
+
+    for idx, r in enumerate(data.get("rows", []), start=1):
+        if pdf.get_y() > 272:
+            pdf.add_page()
+            _draw_header()
+            pdf.set_font("Helvetica", "", 8.0)
+
+        vals = [
+            str(idx),
+            _fmt_date(r.get("bill_date")),
+            str(r.get("bill_no", ""))[:14],
+            str(r.get("party_name", ""))[:26],
+            str(r.get("item_name", ""))[:26],
+            str(r.get("qty", "0.00")),
+            str(r.get("rate", "0.00")),
+            str(r.get("amount", "0.00")),
+        ]
+        for w, v, a in zip(col_widths, vals, aligns):
+            pdf.cell(w, 5.8, v, border=1, align=a)
+        pdf.ln()
+
+    pdf.set_font("Helvetica", "B", 8.5)
+    pdf.set_fill_color(240, 243, 247)
+    pdf.cell(sum(col_widths[:5]), 6.5, "Total", border=1, align="R", fill=True)
+    pdf.cell(col_widths[5], 6.5, str(data.get("total_qty", "0.00")), border=1, align="R", fill=True)
+    pdf.cell(col_widths[6], 6.5, "", border=1, align="R", fill=True)
+    pdf.cell(col_widths[7], 6.5, str(data.get("total_amount", "0.00")), border=1, align="R", fill=True)
+    pdf.ln()
+
+    pdf.output(str(output_path))
+    return output_path
+
+
+def generate_sale_details_pdf(data: dict) -> Path:
+    return _generate_tx_details_pdf(data, "Sale Detail Report", "sale_details")
+
+
+def generate_purchase_details_pdf(data: dict) -> Path:
+    return _generate_tx_details_pdf(data, "Purchase Detail Report", "purchase_details")

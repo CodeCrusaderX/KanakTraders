@@ -984,9 +984,66 @@ tbody tr.clickable:hover {
 #view-sale-report .panel-title { color: #881337; border-bottom: 2px solid #fb7185; }
 #view-sale-report input, #view-sale-report select { border: 2px solid #e11d48; }
 
+#view-sale-detail { background: #ffe4e6; border: 2px solid #e11d48; }
+#view-sale-detail .panel-title { color: #881337; border-bottom: 2px solid #fb7185; }
+#view-sale-detail input, #view-sale-detail select { border: 2px solid #e11d48; }
+
 #view-purchase-report { background: #f3e8ff; border: 2px solid #9333ea; }
 #view-purchase-report .panel-title { color: #581c87; border-bottom: 2px solid #c084fc; }
 #view-purchase-report input, #view-purchase-report select { border: 2px solid #9333ea; }
+
+#view-purchase-detail { background: #f3e8ff; border: 2px solid #9333ea; }
+#view-purchase-detail .panel-title { color: #581c87; border-bottom: 2px solid #c084fc; }
+#view-purchase-detail input, #view-purchase-detail select { border: 2px solid #9333ea; }
+
+.panel-title-flex {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.panel-hint {
+  font-size: 12px;
+  font-weight: 500;
+  opacity: 0.85;
+}
+
+.bill-link {
+  cursor: pointer;
+  font-weight: 600;
+  transition: color 0.18s ease, text-decoration-color 0.18s ease;
+  text-decoration: underline;
+  text-decoration-color: transparent;
+}
+#view-sale-report .bill-link:hover {
+  color: #e11d48;
+  text-decoration-color: #e11d48;
+}
+#view-purchase-report .bill-link:hover {
+  color: #9333ea;
+  text-decoration-color: #9333ea;
+}
+
+#view-sale-detail th:nth-child(1), #view-sale-detail td:nth-child(1),
+#view-sale-detail th:nth-child(2), #view-sale-detail td:nth-child(2),
+#view-sale-detail th:nth-child(3), #view-sale-detail td:nth-child(3),
+#view-purchase-detail th:nth-child(1), #view-purchase-detail td:nth-child(1),
+#view-purchase-detail th:nth-child(2), #view-purchase-detail td:nth-child(2),
+#view-purchase-detail th:nth-child(3), #view-purchase-detail td:nth-child(3) {
+  text-align: center;
+}
+#view-sale-detail th:nth-child(6), #view-sale-detail td:nth-child(6),
+#view-sale-detail th:nth-child(7), #view-sale-detail td:nth-child(7),
+#view-sale-detail th:nth-child(8), #view-sale-detail td:nth-child(8),
+#view-purchase-detail th:nth-child(6), #view-purchase-detail td:nth-child(6),
+#view-purchase-detail th:nth-child(7), #view-purchase-detail td:nth-child(7),
+#view-purchase-detail th:nth-child(8), #view-purchase-detail td:nth-child(8) {
+  text-align: right;
+}
+#view-sale-detail tfoot td,
+#view-purchase-detail tfoot td {
+  font-weight: 700;
+  background: rgba(255, 255, 255, 0.7);
+}
 
 #view-party-statement, #view-all-party-balance { background: #cffafe; border: 2px solid #0891b2; }
 #view-party-statement .panel-title, #view-all-party-balance .panel-title { color: #164e63; border-bottom: 2px solid #22d3ee; }

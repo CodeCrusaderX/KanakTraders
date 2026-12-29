@@ -229,7 +229,9 @@ async function loadParties() {
 
   const opts = `<option value="">All Parties</option>` + state.parties.map((p) => `<option value="${p.id}">${p.party_name}</option>`).join("");
   $("sr-party").innerHTML = opts;
+  $("sd-party").innerHTML = opts;
   $("pr-party").innerHTML = opts;
+  $("pd-party").innerHTML = opts;
 }
 
 // 0. CATEGORY FORM
@@ -999,7 +1001,7 @@ $("sr-view").addEventListener("click", async () => {
     const rows = await api(`/api/sales${qs ? "?" + qs : ""}`);
     const tbody = $("sr-body");
     tbody.innerHTML = rows
-      .map((r, i) => `<tr><td>${i + 1}</td><td>${fmtDate(r.bill_date)}</td><td>${r.bill_no}</td><td>${r.party_name}</td><td>${fmt2(r.net_total)}</td></tr>`)
+      .map((r, i) => `<tr><td>${i + 1}</td><td>${fmtDate(r.bill_date)}</td><td><span class="bill-link" data-bill-no="${r.bill_no}">${r.bill_no}</span></td><td>${r.party_name}</td><td>${fmt2(r.net_total)}</td></tr>`)
       .join("");
   } catch (e) { showToast(e.message); }
 });
@@ -1156,7 +1158,7 @@ $("pr-view").addEventListener("click", async () => {
     const qs = buildReportQuery("pr-mode", "pr-date-from", "pr-date-to", "pr-party");
     const rows = await api(`/api/purchases${qs ? "?" + qs : ""}`);
     $("pr-body").innerHTML = rows
-      .map((r, i) => `<tr><td>${i + 1}</td><td>${fmtDate(r.bill_date)}</td><td>${r.bill_no}</td><td>${r.party_name}</td><td>${fmt2(r.net_total)}</td></tr>`)
+      .map((r, i) => `<tr><td>${i + 1}</td><td>${fmtDate(r.bill_date)}</td><td><span class="bill-link" data-bill-no="${r.bill_no}">${r.bill_no}</span></td><td>${r.party_name}</td><td>${fmt2(r.net_total)}</td></tr>`)
       .join("");
   } catch (e) { showToast(e.message); }
 });
@@ -1173,6 +1175,67 @@ $("pr-clear").addEventListener("click", () => {
   $("pr-body").innerHTML = "";
   syncReportModeInputs("pr-mode", "pr-date-from", "pr-date-to", "pr-party");
 });
+
+function bindTxDetailReport(prefix, endpoint, viewName, sourceBodyId) {
+  const buildQs = () => {
+    const params = new URLSearchParams();
+    const billNo = $(`${prefix}-bill-no`).value.trim();
+    const dateFrom = $(`${prefix}-date-from`).value;
+    const dateTo = $(`${prefix}-date-to`).value;
+    const partyId = $(`${prefix}-party`).value;
+    if (billNo) params.set("bill_no", billNo);
+    if (dateFrom) params.set("date_from", dateFrom);
+    if (dateTo) params.set("date_to", dateTo);
+    if (partyId) params.set("party_id", partyId);
+    return params.toString();
+  };
+
+  const loadDetails = async () => {
+    try {
+      const qs = buildQs();
+      const data = await api(`${endpoint}${qs ? "?" + qs : ""}`);
+      const rows = data.rows || [];
+      $(`${prefix}-body`).innerHTML = rows
+        .map((r, i) => `<tr><td>${i + 1}</td><td>${fmtDate(r.bill_date)}</td><td>${r.bill_no}</td><td>${r.party_name}</td><td>${r.item_name}</td><td>${fmt2(r.qty)}</td><td>${fmt2(r.rate)}</td><td>${fmt2(r.amount)}</td></tr>`)
+        .join("");
+      $(`${prefix}-foot`).innerHTML = rows.length
+        ? `<tr><td colspan="5" style="text-align:right;">Total</td><td>${fmt2(data.total_qty)}</td><td></td><td>${fmt2(data.total_amount)}</td></tr>`
+        : "";
+    } catch (e) { showToast(e.message); }
+  };
+
+  $(`${prefix}-view`).addEventListener("click", loadDetails);
+  $(`${prefix}-print`).addEventListener("click", async () => {
+    try {
+      const qs = buildQs();
+      const res = await api(`${endpoint}/pdf${qs ? "?" + qs : ""}`);
+      window.open(res.url, "_blank");
+    } catch (e) { showToast(e.message); }
+  });
+  $(`${prefix}-clear`).addEventListener("click", () => {
+    $(`${prefix}-bill-no`).value = "";
+    $(`${prefix}-date-from`).value = "";
+    $(`${prefix}-date-to`).value = "";
+    $(`${prefix}-party`).value = "";
+    $(`${prefix}-body`).innerHTML = "";
+    $(`${prefix}-foot`).innerHTML = "";
+  });
+
+  $(sourceBodyId).addEventListener("click", (e) => {
+    const link = e.target.closest(".bill-link");
+    if (!link) return;
+    const billNo = link.dataset.billNo || "";
+    $(`${prefix}-bill-no`).value = billNo;
+    $(`${prefix}-date-from`).value = "";
+    $(`${prefix}-date-to`).value = "";
+    $(`${prefix}-party`).value = "";
+    switchView(viewName);
+    loadDetails();
+  });
+}
+
+bindTxDetailReport("sd", "/api/reports/sale-details", "sale-detail", "sr-body");
+bindTxDetailReport("pd", "/api/reports/purchase-details", "purchase-detail", "pr-body");
 
 // 7. RECEIPT ENTRY
 bindPartyLookup("rec-party-input", "rec-party-id");

@@ -17,6 +17,8 @@ from app.services.pdf_service import (
     generate_item_statement_pdf,
     generate_parties_by_city_pdf,
     generate_party_statement_pdf,
+    generate_purchase_details_pdf,
+    generate_sale_details_pdf,
 )
 
 bp = Blueprint("reports", __name__, url_prefix="/api/reports")
@@ -501,4 +503,101 @@ def get_parties_by_city_pdf():
     city = request.args.get("city", "").strip()
     data = _build_parties_by_city_data(city)
     pdf_path = generate_parties_by_city_pdf(data)
+    return jsonify({"filename": pdf_path.name, "url": f"/api/reports/{pdf_path.name}"})
+
+
+def _build_tx_details_data(
+    model_cls,
+    item_cls,
+    fk_col,
+    bill_no: str,
+    date_from: Optional[date],
+    date_to: Optional[date],
+    party_id: Optional[int],
+) -> dict[str, Any]:
+    db = get_db()
+    q = db.query(item_cls, model_cls).join(model_cls, fk_col == model_cls.id)
+    if bill_no:
+        q = q.filter(model_cls.bill_no.ilike(f"%{bill_no}%"))
+    if date_from:
+        q = q.filter(model_cls.bill_date >= date_from)
+    if date_to:
+        q = q.filter(model_cls.bill_date <= date_to)
+    if party_id is not None:
+        q = q.filter(model_cls.party_id == party_id)
+
+    q = q.order_by(model_cls.bill_date.asc(), model_cls.id.asc(), item_cls.id.asc())
+    records = q.all()
+
+    rows: list[dict[str, str]] = []
+    total_qty = Decimal("0.00")
+    total_amount = Decimal("0.00")
+    for it, tx in records:
+        qty = Decimal(it.qty or 0)
+        rate = Decimal(it.rate or 0)
+        amount = Decimal(it.amount or 0)
+        total_qty += qty
+        total_amount += amount
+        rows.append(
+            {
+                "bill_date": tx.bill_date.isoformat(),
+                "bill_no": tx.bill_no,
+                "party_name": tx.party.party_name if tx.party else "",
+                "item_name": it.item.item_name if it.item else "",
+                "qty": _fmt2(qty),
+                "rate": _fmt2(rate),
+                "amount": _fmt2(amount),
+            }
+        )
+
+    party_name = ""
+    if party_id is not None:
+        party = db.get(Party, party_id)
+        if party:
+            party_name = party.party_name
+
+    return {
+        "bill_no": bill_no,
+        "date_from": date_from.isoformat() if date_from else "",
+        "date_to": date_to.isoformat() if date_to else "",
+        "party_name": party_name,
+        "rows": rows,
+        "total_qty": _fmt2(total_qty),
+        "total_amount": _fmt2(total_amount),
+    }
+
+
+def _parse_tx_detail_filters() -> tuple[str, Optional[date], Optional[date], Optional[int]]:
+    bill_no = request.args.get("bill_no", "").strip()
+    date_from = _parse_date(request.args.get("date_from"))
+    date_to = _parse_date(request.args.get("date_to"))
+    party_id = _parse_optional_int(request.args.get("party_id"), "party_id")
+    return bill_no, date_from, date_to, party_id
+
+
+@bp.get("/sale-details")
+def get_sale_details():
+    bill_no, date_from, date_to, party_id = _parse_tx_detail_filters()
+    return jsonify(_build_tx_details_data(Sale, SaleItem, SaleItem.sale_id, bill_no, date_from, date_to, party_id))
+
+
+@bp.get("/sale-details/pdf")
+def get_sale_details_pdf():
+    bill_no, date_from, date_to, party_id = _parse_tx_detail_filters()
+    data = _build_tx_details_data(Sale, SaleItem, SaleItem.sale_id, bill_no, date_from, date_to, party_id)
+    pdf_path = generate_sale_details_pdf(data)
+    return jsonify({"filename": pdf_path.name, "url": f"/api/reports/{pdf_path.name}"})
+
+
+@bp.get("/purchase-details")
+def get_purchase_details():
+    bill_no, date_from, date_to, party_id = _parse_tx_detail_filters()
+    return jsonify(_build_tx_details_data(Purchase, PurchaseItem, PurchaseItem.purchase_id, bill_no, date_from, date_to, party_id))
+
+
+@bp.get("/purchase-details/pdf")
+def get_purchase_details_pdf():
+    bill_no, date_from, date_to, party_id = _parse_tx_detail_filters()
+    data = _build_tx_details_data(Purchase, PurchaseItem, PurchaseItem.purchase_id, bill_no, date_from, date_to, party_id)
+    pdf_path = generate_purchase_details_pdf(data)
     return jsonify({"filename": pdf_path.name, "url": f"/api/reports/{pdf_path.name}"})
