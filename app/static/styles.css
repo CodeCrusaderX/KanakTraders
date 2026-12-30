@@ -251,7 +251,8 @@ th {
   z-index: 1;
 }
 
-tbody tr.clickable:hover {
+tbody tr.clickable:hover,
+tbody tr.search-row-active {
   background: #eff6ff;
   cursor: pointer;
 }

@@ -137,12 +137,14 @@ document.querySelectorAll(".nav-btn").forEach((btn) => {
 let _searchRows = [];
 let _searchCols = [];
 let _searchOnSelect = null;
+let _searchActiveIdx = -1;
 
 function openSearchModal(title, columns, fetchFn, onSelect) {
   $("search-modal-title").textContent = title;
   $("search-modal-input").value = "";
   _searchCols = columns;
   _searchOnSelect = onSelect;
+  _searchActiveIdx = -1;
   $("search-modal-head").innerHTML = `<tr>${columns.map((c) => `<th>${c.label}</th>`).join("")}</tr>`;
   $("search-modal-body").innerHTML = `<tr><td colspan="${columns.length}">Loading...</td></tr>`;
   $("search-modal").classList.add("open");
@@ -156,6 +158,17 @@ function openSearchModal(title, columns, fetchFn, onSelect) {
     .catch((err) => showToast(err.message));
 }
 
+function setSearchActiveRow(idx) {
+  const rows = Array.from($("search-modal-body").querySelectorAll("tr.clickable"));
+  if (!rows.length) {
+    _searchActiveIdx = -1;
+    return;
+  }
+  _searchActiveIdx = Math.max(0, Math.min(idx, rows.length - 1));
+  rows.forEach((tr, i) => tr.classList.toggle("search-row-active", i === _searchActiveIdx));
+  rows[_searchActiveIdx].scrollIntoView({ block: "nearest" });
+}
+
 function renderSearchRows(filterText) {
   const q = filterText.trim().toLowerCase();
   const filtered = q
@@ -164,6 +177,7 @@ function renderSearchRows(filterText) {
       )
     : _searchRows;
 
+  _searchActiveIdx = -1;
   const tbody = $("search-modal-body");
   if (!filtered.length) {
     tbody.innerHTML = `<tr><td colspan="${_searchCols.length}">No records found</td></tr>`;
@@ -184,6 +198,22 @@ function renderSearchRows(filterText) {
 
 $("search-modal-input").addEventListener("input", (e) => renderSearchRows(e.target.value));
 $("search-modal-close").addEventListener("click", () => $("search-modal").classList.remove("open"));
+document.addEventListener("keydown", (e) => {
+  if (!$("search-modal").classList.contains("open")) return;
+  if (e.key === "ArrowDown") {
+    e.preventDefault();
+    setSearchActiveRow(_searchActiveIdx + 1);
+  } else if (e.key === "ArrowUp") {
+    e.preventDefault();
+    setSearchActiveRow(_searchActiveIdx <= 0 ? 0 : _searchActiveIdx - 1);
+  } else if (e.key === "Enter" && _searchActiveIdx >= 0) {
+    const rows = $("search-modal-body").querySelectorAll("tr.clickable");
+    if (rows[_searchActiveIdx]) {
+      e.preventDefault();
+      rows[_searchActiveIdx].click();
+    }
+  }
+});
 
 // Shared Master Data Loaders
 async function loadCategories() {
