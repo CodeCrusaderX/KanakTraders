@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 from typing import Literal
+import uuid
 
 from fpdf import FPDF
 

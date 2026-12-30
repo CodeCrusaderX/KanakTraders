@@ -1226,8 +1226,14 @@ function bindTxDetailReport(prefix, endpoint, viewName, sourceBodyId) {
       const qs = buildQs();
       const data = await api(`${endpoint}${qs ? "?" + qs : ""}`);
       const rows = data.rows || [];
+      let prevKey = "";
       $(`${prefix}-body`).innerHTML = rows
-        .map((r, i) => `<tr><td>${i + 1}</td><td>${fmtDate(r.bill_date)}</td><td>${r.bill_no}</td><td>${r.party_name}</td><td>${r.item_name}</td><td>${fmt2(r.qty)}</td><td>${fmt2(r.rate)}</td><td>${fmt2(r.amount)}</td></tr>`)
+        .map((r, i) => {
+          const key = `${r.bill_date}|${r.bill_no}|${r.party_name}`;
+          const isFirst = key !== prevKey;
+          prevKey = key;
+          return `<tr><td>${i + 1}</td><td>${isFirst ? fmtDate(r.bill_date) : ""}</td><td>${isFirst ? r.bill_no : ""}</td><td>${isFirst ? r.party_name : ""}</td><td>${r.item_name}</td><td>${fmt2(r.qty)}</td><td>${fmt2(r.rate)}</td><td>${fmt2(r.amount)}</td></tr>`;
+        })
         .join("");
       $(`${prefix}-foot`).innerHTML = rows.length
         ? `<tr><td colspan="5" style="text-align:right;">Sub Total</td><td>${fmt2(data.total_qty)}</td><td></td><td>${fmt2(data.total_amount)}</td></tr>` +
