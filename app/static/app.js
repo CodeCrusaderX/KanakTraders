@@ -1122,19 +1122,10 @@ function getPurchasePayload() {
 
 $("pur-save").addEventListener("click", async () => {
   try {
-    const saved = await api("/api/purchases", { method: "POST", body: JSON.stringify(getPurchasePayload()) });
-    fillPurchaseForm(saved);
+    await api("/api/purchases", { method: "POST", body: JSON.stringify(getPurchasePayload()) });
+    await newPurchaseForm();
+    $("pur-party-input")?.focus();
     showToast("Purchase saved");
-    openPrintChecklistModal({
-      title: "Do you want to print Purchase Bill?",
-      options: [
-        { id: "print-opt-purchase", label: "Purchase Bill", url: `/api/purchases/${saved.id}/pdf`, checked: true },
-      ],
-      onDone: async () => {
-        await newPurchaseForm();
-        $("pur-party-input")?.focus();
-      },
-    });
   } catch (e) { showToast(e.message); }
 });
 $("pur-update").addEventListener("click", async () => {
@@ -2479,4 +2470,17 @@ document.addEventListener("keydown", (e) => {
 // Ensure Clear buttons always trigger on the very first click (prevent blur/change race)
 ["sale-clear", "pur-clear", "rec-clear", "pay-clear", "item-clear", "party-clear", "cat-clear"].forEach((id) => {
   $(id)?.addEventListener("mousedown", (e) => e.preventDefault());
+});
+
+// Toggle OK/Cancel in Print Checklist modal using Left/Right arrow keys
+document.addEventListener("keydown", (e) => {
+  if (!$("print-checklist-modal")?.classList.contains("open")) return;
+  if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+    e.preventDefault();
+    if (document.activeElement === $("print-checklist-ok")) {
+      $("print-checklist-cancel")?.focus();
+    } else {
+      $("print-checklist-ok")?.focus();
+    }
+  }
 });
