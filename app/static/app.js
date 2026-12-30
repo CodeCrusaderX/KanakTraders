@@ -936,8 +936,9 @@ $("sale-update").addEventListener("click", async () => {
   const id = $("sale-id").value;
   if (!id) return showToast("Select a sale bill first");
   try {
-    const updated = await api(`/api/sales/${id}`, { method: "PUT", body: JSON.stringify(getSalePayload()) });
-    fillSaleForm(updated);
+    await api(`/api/sales/${id}`, { method: "PUT", body: JSON.stringify(getSalePayload()) });
+    await newSaleForm();
+    $("sale-party-input")?.focus();
     showToast("Sale updated");
   } catch (e) { showToast(e.message); }
 });
@@ -1140,8 +1141,9 @@ $("pur-update").addEventListener("click", async () => {
   const id = $("pur-id").value;
   if (!id) return showToast("Select a purchase bill first");
   try {
-    const updated = await api(`/api/purchases/${id}`, { method: "PUT", body: JSON.stringify(getPurchasePayload()) });
-    fillPurchaseForm(updated);
+    await api(`/api/purchases/${id}`, { method: "PUT", body: JSON.stringify(getPurchasePayload()) });
+    await newPurchaseForm();
+    $("pur-party-input")?.focus();
     showToast("Purchase updated");
   } catch (e) { showToast(e.message); }
 });
