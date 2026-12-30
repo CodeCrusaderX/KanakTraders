@@ -2469,3 +2469,8 @@ document.addEventListener("keydown", (e) => {
     }
   }
 });
+
+// Ensure Clear buttons always trigger on the very first click (prevent blur/change race)
+["sale-clear", "pur-clear", "rec-clear", "pay-clear", "item-clear", "party-clear", "cat-clear"].forEach((id) => {
+  $(id)?.addEventListener("mousedown", (e) => e.preventDefault());
+});
