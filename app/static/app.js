@@ -1095,7 +1095,6 @@ function fillPurchaseForm(p) {
   $("pur-bill-no").value = p.bill_no || "";
   $("pur-bill-date").value = p.bill_date || "";
   $("pur-items-body").innerHTML = "";
-  addTxRow("pur");
   (p.items || []).forEach((it) => addTxRow("pur-items-body", () => recalcTx("pur-items-body", "pur-sub-total", "pur-adj", "pur-net-total"), it));
   $("pur-sub-total").value = fmt2(p.sub_total);
   $("pur-adj").value = fmt2(p.adj_amount);
