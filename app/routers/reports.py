@@ -514,6 +514,8 @@ def _build_tx_details_data(
     date_from: Optional[date],
     date_to: Optional[date],
     party_id: Optional[int],
+    item_id: Optional[int] = None,
+    mode: str = "date_party_item",
 ) -> dict[str, Any]:
     db = get_db()
     q = db.query(item_cls, model_cls).join(model_cls, fk_col == model_cls.id)
@@ -525,8 +527,16 @@ def _build_tx_details_data(
         q = q.filter(model_cls.bill_date <= date_to)
     if party_id is not None:
         q = q.filter(model_cls.party_id == party_id)
+    if item_id is not None:
+        q = q.filter(item_cls.item_id == item_id)
 
-    q = q.order_by(model_cls.bill_date.asc(), model_cls.id.asc(), item_cls.id.asc())
+    q = q.order_by(
+        model_cls.party_name.asc(),
+        item_cls.item_name.asc(),
+        model_cls.bill_date.asc(),
+        model_cls.id.asc(),
+        item_cls.id.asc(),
+    )
     records = q.all()
 
     rows: list[dict[str, str]] = []
@@ -561,12 +571,20 @@ def _build_tx_details_data(
         if party:
             party_name = party.party_name
 
+    item_name = ""
+    if item_id is not None:
+        item = db.get(Item, item_id)
+        if item:
+            item_name = item.item_name
+
     net_total = total_amount + total_adj
     return {
+        "mode": mode,
         "bill_no": bill_no,
         "date_from": date_from.isoformat() if date_from else "",
         "date_to": date_to.isoformat() if date_to else "",
         "party_name": party_name,
+        "item_name": item_name,
         "rows": rows,
         "total_qty": _fmt2(total_qty),
         "total_amount": _fmt2(total_amount),
@@ -575,37 +593,39 @@ def _build_tx_details_data(
     }
 
 
-def _parse_tx_detail_filters() -> tuple[str, Optional[date], Optional[date], Optional[int]]:
+def _parse_tx_detail_filters() -> tuple[str, Optional[date], Optional[date], Optional[int], Optional[int], str]:
     bill_no = request.args.get("bill_no", "").strip()
-    date_from = _parse_date(request.args.get("date_from"))
-    date_to = _parse_date(request.args.get("date_to"))
+    date_from = _parse_date(request.args.get("date_from") or request.args.get("from_date"))
+    date_to = _parse_date(request.args.get("date_to") or request.args.get("to_date"))
     party_id = _parse_optional_int(request.args.get("party_id"), "party_id")
-    return bill_no, date_from, date_to, party_id
+    item_id = _parse_optional_int(request.args.get("item_id"), "item_id")
+    mode = (request.args.get("mode") or "date_party_item").strip()
+    return bill_no, date_from, date_to, party_id, item_id, mode
 
 
 @bp.get("/sale-details")
 def get_sale_details():
-    bill_no, date_from, date_to, party_id = _parse_tx_detail_filters()
-    return jsonify(_build_tx_details_data(Sale, SaleItem, SaleItem.sale_id, bill_no, date_from, date_to, party_id))
+    bill_no, date_from, date_to, party_id, item_id, mode = _parse_tx_detail_filters()
+    return jsonify(_build_tx_details_data(Sale, SaleItem, SaleItem.sale_id, bill_no, date_from, date_to, party_id, item_id, mode))
 
 
 @bp.get("/sale-details/pdf")
 def get_sale_details_pdf():
-    bill_no, date_from, date_to, party_id = _parse_tx_detail_filters()
-    data = _build_tx_details_data(Sale, SaleItem, SaleItem.sale_id, bill_no, date_from, date_to, party_id)
+    bill_no, date_from, date_to, party_id, item_id, mode = _parse_tx_detail_filters()
+    data = _build_tx_details_data(Sale, SaleItem, SaleItem.sale_id, bill_no, date_from, date_to, party_id, item_id, mode)
     pdf_path = generate_sale_details_pdf(data)
     return jsonify({"filename": pdf_path.name, "url": f"/api/reports/{pdf_path.name}"})
 
 
 @bp.get("/purchase-details")
 def get_purchase_details():
-    bill_no, date_from, date_to, party_id = _parse_tx_detail_filters()
-    return jsonify(_build_tx_details_data(Purchase, PurchaseItem, PurchaseItem.purchase_id, bill_no, date_from, date_to, party_id))
+    bill_no, date_from, date_to, party_id, item_id, mode = _parse_tx_detail_filters()
+    return jsonify(_build_tx_details_data(Purchase, PurchaseItem, PurchaseItem.purchase_id, bill_no, date_from, date_to, party_id, item_id, mode))
 
 
 @bp.get("/purchase-details/pdf")
 def get_purchase_details_pdf():
-    bill_no, date_from, date_to, party_id = _parse_tx_detail_filters()
-    data = _build_tx_details_data(Purchase, PurchaseItem, PurchaseItem.purchase_id, bill_no, date_from, date_to, party_id)
+    bill_no, date_from, date_to, party_id, item_id, mode = _parse_tx_detail_filters()
+    data = _build_tx_details_data(Purchase, PurchaseItem, PurchaseItem.purchase_id, bill_no, date_from, date_to, party_id, item_id, mode)
     pdf_path = generate_purchase_details_pdf(data)
     return jsonify({"filename": pdf_path.name, "url": f"/api/reports/{pdf_path.name}"})

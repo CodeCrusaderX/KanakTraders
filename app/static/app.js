@@ -242,6 +242,9 @@ async function loadItems() {
     tbody.appendChild(tr);
   });
   $("items-datalist").innerHTML = state.items.map((i) => `<option value="${i.item_name}">`).join("");
+  const itemOpts = `<option value="">All Items</option>` + state.items.map((i) => `<option value="${i.id}">${i.item_name}</option>`).join("");
+  if ($("sd-item")) $("sd-item").innerHTML = itemOpts;
+  if ($("pd-item")) $("pd-item").innerHTML = itemOpts;
 }
 
 async function loadParties() {
@@ -1199,16 +1202,46 @@ $("pr-clear").addEventListener("click", () => {
 });
 
 function bindTxDetailReport(prefix, endpoint, viewName, sourceBodyId) {
+  const getMode = () => document.querySelector(`input[name="${prefix}-mode"]:checked`)?.value || "date_party_item";
+
+  const syncModeInputs = () => {
+    const mode = getMode();
+    const partyEl = $(`${prefix}-party`);
+    const itemEl = $(`${prefix}-item`);
+    if (mode === "complete") {
+      partyEl.disabled = true;
+      itemEl.disabled = true;
+    } else if (mode === "date_party") {
+      partyEl.disabled = false;
+      itemEl.disabled = true;
+    } else if (mode === "date_item") {
+      partyEl.disabled = true;
+      itemEl.disabled = false;
+    } else {
+      partyEl.disabled = false;
+      itemEl.disabled = false;
+    }
+  };
+
+  document.querySelectorAll(`input[name="${prefix}-mode"]`).forEach((radio) => {
+    radio.addEventListener("change", syncModeInputs);
+  });
+  syncModeInputs();
+
   const buildQs = () => {
     const params = new URLSearchParams();
+    const mode = getMode();
+    params.set("mode", mode);
     const billNo = $(`${prefix}-bill-no`).value.trim();
     const dateFrom = $(`${prefix}-date-from`).value;
     const dateTo = $(`${prefix}-date-to`).value;
-    const partyId = $(`${prefix}-party`).value;
+    const partyEl = $(`${prefix}-party`);
+    const itemEl = $(`${prefix}-item`);
     if (billNo) params.set("bill_no", billNo);
     if (dateFrom) params.set("date_from", dateFrom);
     if (dateTo) params.set("date_to", dateTo);
-    if (partyId) params.set("party_id", partyId);
+    if (!partyEl.disabled && partyEl.value) params.set("party_id", partyEl.value);
+    if (!itemEl.disabled && itemEl.value) params.set("item_id", itemEl.value);
     return params.toString();
   };
 
@@ -1217,19 +1250,56 @@ function bindTxDetailReport(prefix, endpoint, viewName, sourceBodyId) {
       const qs = buildQs();
       const data = await api(`${endpoint}${qs ? "?" + qs : ""}`);
       const rows = data.rows || [];
-      let prevKey = "";
-      $(`${prefix}-body`).innerHTML = rows
-        .map((r, i) => {
-          const key = `${r.bill_date}|${r.bill_no}|${r.party_name}`;
-          const isFirst = key !== prevKey;
-          prevKey = key;
-          return `<tr><td>${i + 1}</td><td>${isFirst ? fmtDate(r.bill_date) : ""}</td><td>${isFirst ? r.bill_no : ""}</td><td>${isFirst ? r.party_name : ""}</td><td>${r.item_name}</td><td>${fmt2(r.qty)}</td><td>${fmt2(r.rate)}</td><td>${fmt2(r.amount)}</td></tr>`;
-        })
-        .join("");
+
+      const parties = new Map();
+      for (const r of rows) {
+        const pName = r.party_name || "";
+        const iName = r.item_name || "";
+        if (!parties.has(pName)) parties.set(pName, new Map());
+        const itemsMap = parties.get(pName);
+        if (!itemsMap.has(iName)) itemsMap.set(iName, []);
+        itemsMap.get(iName).push(r);
+      }
+
+      const htmlParts = [];
+      let grandQty = 0;
+      let grandAmt = 0;
+
+      for (const [pName, itemsMap] of parties.entries()) {
+        let partyQty = 0;
+        let partyAmt = 0;
+
+        for (const [iName, itemRows] of itemsMap.entries()) {
+          let itemQty = 0;
+          let itemAmt = 0;
+
+          for (const r of itemRows) {
+            const q = Number(r.qty || 0);
+            const a = Number(r.amount || 0);
+            itemQty += q;
+            itemAmt += a;
+            htmlParts.push(
+              `<tr><td>${r.bill_no}</td><td>${fmtDate(r.bill_date)}</td><td>${pName}</td><td>${iName}</td><td>${fmt2(q)}</td><td>${fmt2(r.rate)}</td><td>${fmt2(a)}</td></tr>`
+            );
+          }
+
+          partyQty += itemQty;
+          partyAmt += itemAmt;
+          htmlParts.push(
+            `<tr style="color: #0000b4; font-weight: 700;"><td colspan="4" style="text-align:right;">Item Total ${iName}</td><td>${fmt2(itemQty)}</td><td></td><td>${fmt2(itemAmt)}</td></tr>`
+          );
+        }
+
+        grandQty += partyQty;
+        grandAmt += partyAmt;
+        htmlParts.push(
+          `<tr style="color: #b40000; font-weight: 700;"><td colspan="4" style="text-align:right;">Party Total ${pName}</td><td>${fmt2(partyQty)}</td><td></td><td>${fmt2(partyAmt)}</td></tr>`
+        );
+      }
+
+      $(`${prefix}-body`).innerHTML = htmlParts.join("");
       $(`${prefix}-foot`).innerHTML = rows.length
-        ? `<tr><td colspan="5" style="text-align:right;">Sub Total</td><td>${fmt2(data.total_qty)}</td><td></td><td>${fmt2(data.total_amount)}</td></tr>` +
-          `<tr><td colspan="7" style="text-align:right;">Adj.</td><td>${fmt2(data.total_adj)}</td></tr>` +
-          `<tr><td colspan="7" style="text-align:right;">Net Total</td><td>${fmt2(data.net_total ?? data.total_amount)}</td></tr>`
+        ? `<tr style="font-weight: 700;"><td colspan="4" style="text-align:right;">Grand Total</td><td>${fmt2(grandQty)}</td><td></td><td>${fmt2(grandAmt)}</td></tr>`
         : "";
     } catch (e) { showToast(e.message); }
   };
@@ -1243,22 +1313,30 @@ function bindTxDetailReport(prefix, endpoint, viewName, sourceBodyId) {
     } catch (e) { showToast(e.message); }
   });
   $(`${prefix}-clear`).addEventListener("click", () => {
+    const def = document.querySelector(`input[name="${prefix}-mode"][value="date_party_item"]`);
+    if (def) def.checked = true;
     $(`${prefix}-bill-no`).value = "";
     $(`${prefix}-date-from`).value = "";
     $(`${prefix}-date-to`).value = "";
     $(`${prefix}-party`).value = "";
+    $(`${prefix}-item`).value = "";
     $(`${prefix}-body`).innerHTML = "";
     $(`${prefix}-foot`).innerHTML = "";
+    syncModeInputs();
   });
 
   $(sourceBodyId).addEventListener("click", (e) => {
     const link = e.target.closest(".bill-link");
     if (!link) return;
     const billNo = link.dataset.billNo || "";
+    const def = document.querySelector(`input[name="${prefix}-mode"][value="date_party_item"]`);
+    if (def) def.checked = true;
     $(`${prefix}-bill-no`).value = billNo;
     $(`${prefix}-date-from`).value = "";
     $(`${prefix}-date-to`).value = "";
     $(`${prefix}-party`).value = "";
+    $(`${prefix}-item`).value = "";
+    syncModeInputs();
     switchView(viewName);
     loadDetails();
   });

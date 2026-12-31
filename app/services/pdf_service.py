@@ -149,7 +149,7 @@ def generate_sale_pdf(
 
 
 def _generate_tx_details_pdf(data: dict, title: str, filename_prefix: str) -> Path:
-    """Generate a full A4 PDF for Sale Detail or Purchase Detail reports grouped by bill."""
+    """Generate a full A4 PDF for Sale Detail or Purchase Detail reports grouped by Party and Item."""
     REPORTS_DIR.mkdir(parents=True, exist_ok=True)
     output_path = REPORTS_DIR / f"{filename_prefix}_{uuid.uuid4().hex[:8]}.pdf"
     pdf = _new_full_a4_pdf()
@@ -167,78 +167,111 @@ def _generate_tx_details_pdf(data: dict, title: str, filename_prefix: str) -> Pa
         filters.append(f"To: {_fmt_date(data['date_to'])}")
     if data.get("party_name"):
         filters.append(f"Party: {data['party_name']}")
+    if data.get("item_name"):
+        filters.append(f"Item: {data['item_name']}")
     if filters:
         pdf.set_font("Helvetica", "", 8.5)
         pdf.cell(0, 5, " | ".join(filters), new_x="LMARGIN", new_y="NEXT", align="C")
     pdf.ln(2)
 
-    col_widths = [14, 110, 22, 22, 22]
-    headers = ["S.No", "Item", "Qty.", "Rate", "Amount"]
-    aligns = ["C", "L", "R", "R", "R"]
-    total_w = sum(col_widths)
+    is_sale = filename_prefix == "sale_details"
+    col_widths = [22, 22, 42, 46, 18, 18, 22]
+    headers = (
+        ["SaleNo", "SaleDate", "SaleParty", "Item", "Qty", "Rate", "Item Amt"]
+        if is_sale
+        else ["PurNo", "PurDate", "PurParty", "Item", "Qty", "Rate", "Item Amt"]
+    )
+    aligns = ["L", "C", "L", "L", "R", "R", "R"]
 
-    # Group rows by (bill_date, bill_no, party_name) preserving order
-    bills: dict[tuple[str, str, str], list[dict]] = {}
-    for r in data.get("rows", []):
-        key = (
-            str(r.get("bill_date", "")),
-            str(r.get("bill_no", "")),
-            str(r.get("party_name", "")),
-        )
-        bills.setdefault(key, []).append(r)
-
-    def _draw_bill_header(bill_date: str, bill_no: str, party_name: str, continued: bool = False):
-        pdf.set_font("Helvetica", "B", 8.5)
-        pdf.set_fill_color(220, 230, 242)
-        suffix = " (cont.)" if continued else ""
-        header_text = f"Date: {_fmt_date(bill_date)}  |  Bill No: {bill_no}  |  Party: {party_name}{suffix}"
-        pdf.cell(total_w, 6.5, header_text, border=1, new_x="LMARGIN", new_y="NEXT", align="L", fill=True)
-
+    def _draw_table_header():
         pdf.set_font("Helvetica", "B", 8.0)
         pdf.set_fill_color(238, 242, 247)
+        pdf.set_text_color(0, 0, 0)
         for w, h, a in zip(col_widths, headers, aligns):
             pdf.cell(w, 6.0, h, border=1, align=a, fill=True)
         pdf.ln()
 
-    for (bill_date, bill_no, party_name), items in bills.items():
-        if pdf.get_y() > 260:
-            pdf.add_page()
-        _draw_bill_header(bill_date, bill_no, party_name)
-        pdf.set_font("Helvetica", "", 8.0)
+    _draw_table_header()
 
-        for idx, r in enumerate(items, start=1):
+    # Group rows by party_name, then by item_name
+    parties: dict[str, dict[str, list[dict]]] = {}
+    for r in data.get("rows", []):
+        p_name = str(r.get("party_name", ""))
+        i_name = str(r.get("item_name", ""))
+        parties.setdefault(p_name, {}).setdefault(i_name, []).append(r)
+
+    grand_qty = 0.0
+    grand_amt = 0.0
+
+    for p_name, items_map in parties.items():
+        party_qty = 0.0
+        party_amt = 0.0
+        for i_name, item_rows in items_map.items():
+            item_qty = 0.0
+            item_amt = 0.0
+            for r in item_rows:
+                if pdf.get_y() > 272:
+                    pdf.add_page()
+                    _draw_table_header()
+                q_val = float(r.get("qty", 0) or 0)
+                a_val = float(r.get("amount", 0) or 0)
+                item_qty += q_val
+                item_amt += a_val
+
+                pdf.set_font("Helvetica", "", 8.0)
+                pdf.set_text_color(0, 0, 0)
+                vals = [
+                    str(r.get("bill_no", ""))[:12],
+                    _fmt_date(str(r.get("bill_date", ""))),
+                    p_name[:24],
+                    i_name[:26],
+                    f"{q_val:.2f}",
+                    str(r.get("rate", "0.00")),
+                    f"{a_val:.2f}",
+                ]
+                for w, v, a in zip(col_widths, vals, aligns):
+                    pdf.cell(w, 5.6, v, border=1, align=a)
+                pdf.ln()
+
+            party_qty += item_qty
+            party_amt += item_amt
+
             if pdf.get_y() > 272:
                 pdf.add_page()
-                _draw_bill_header(bill_date, bill_no, party_name, continued=True)
-                pdf.set_font("Helvetica", "", 8.0)
-
-            vals = [
-                str(idx),
-                str(r.get("item_name", ""))[:58],
-                str(r.get("qty", "0.00")),
-                str(r.get("rate", "0.00")),
-                str(r.get("amount", "0.00")),
-            ]
-            for w, v, a in zip(col_widths, vals, aligns):
-                pdf.cell(w, 5.8, v, border=1, align=a)
+                _draw_table_header()
+            pdf.set_font("Helvetica", "B", 8.0)
+            pdf.set_text_color(0, 0, 180)
+            pdf.cell(sum(col_widths[:4]), 5.8, f"Item Total {i_name}"[:58], border=1, align="R")
+            pdf.cell(col_widths[4], 5.8, f"{item_qty:.2f}", border=1, align="R")
+            pdf.cell(col_widths[5], 5.8, "", border=1, align="R")
+            pdf.cell(col_widths[6], 5.8, f"{item_amt:.2f}", border=1, align="R")
             pdf.ln()
-        pdf.ln(3)
 
-    if pdf.get_y() > 258:
-        pdf.add_page()
+        grand_qty += party_qty
+        grand_amt += party_amt
 
-    label_w = sum(col_widths[:4])
-    val_w = col_widths[4]
-    pdf.set_font("Helvetica", "B", 8.5)
-    pdf.set_fill_color(240, 243, 247)
-    for label, val in [
-        ("Sub Total", str(data.get("total_amount", "0.00"))),
-        ("Adj.", str(data.get("total_adj", "0.00"))),
-        ("Net Total", str(data.get("net_total", "0.00"))),
-    ]:
-        pdf.cell(label_w, 6.2, label, border=1, align="R", fill=True)
-        pdf.cell(val_w, 6.2, val, border=1, align="R", fill=True)
+        if pdf.get_y() > 272:
+            pdf.add_page()
+            _draw_table_header()
+        pdf.set_font("Helvetica", "B", 8.0)
+        pdf.set_text_color(180, 0, 0)
+        pdf.cell(sum(col_widths[:4]), 6.0, f"Party Total {p_name}"[:58], border=1, align="R")
+        pdf.cell(col_widths[4], 6.0, f"{party_qty:.2f}", border=1, align="R")
+        pdf.cell(col_widths[5], 6.0, "", border=1, align="R")
+        pdf.cell(col_widths[6], 6.0, f"{party_amt:.2f}", border=1, align="R")
         pdf.ln()
+
+    if pdf.get_y() > 268:
+        pdf.add_page()
+        _draw_table_header()
+    pdf.set_font("Helvetica", "B", 8.5)
+    pdf.set_text_color(0, 0, 0)
+    pdf.set_fill_color(240, 243, 247)
+    pdf.cell(sum(col_widths[:4]), 6.2, "Grand Total", border=1, align="R", fill=True)
+    pdf.cell(col_widths[4], 6.2, f"{grand_qty:.2f}", border=1, align="R", fill=True)
+    pdf.cell(col_widths[5], 6.2, "", border=1, align="R", fill=True)
+    pdf.cell(col_widths[6], 6.2, f"{grand_amt:.2f}", border=1, align="R", fill=True)
+    pdf.ln()
 
     pdf.output(str(output_path))
     return output_path
@@ -307,7 +340,7 @@ def generate_purchase_pdf(purchase) -> Path:
 
 
 def _generate_tx_details_pdf(data: dict, title: str, filename_prefix: str) -> Path:
-    """Generate a full A4 PDF for Sale Detail or Purchase Detail reports grouped by bill."""
+    """Generate a full A4 PDF for Sale Detail or Purchase Detail reports grouped by Party and Item."""
     REPORTS_DIR.mkdir(parents=True, exist_ok=True)
     output_path = REPORTS_DIR / f"{filename_prefix}_{uuid.uuid4().hex[:8]}.pdf"
     pdf = _new_full_a4_pdf()
@@ -325,78 +358,111 @@ def _generate_tx_details_pdf(data: dict, title: str, filename_prefix: str) -> Pa
         filters.append(f"To: {_fmt_date(data['date_to'])}")
     if data.get("party_name"):
         filters.append(f"Party: {data['party_name']}")
+    if data.get("item_name"):
+        filters.append(f"Item: {data['item_name']}")
     if filters:
         pdf.set_font("Helvetica", "", 8.5)
         pdf.cell(0, 5, " | ".join(filters), new_x="LMARGIN", new_y="NEXT", align="C")
     pdf.ln(2)
 
-    col_widths = [14, 110, 22, 22, 22]
-    headers = ["S.No", "Item", "Qty.", "Rate", "Amount"]
-    aligns = ["C", "L", "R", "R", "R"]
-    total_w = sum(col_widths)
+    is_sale = filename_prefix == "sale_details"
+    col_widths = [22, 22, 42, 46, 18, 18, 22]
+    headers = (
+        ["SaleNo", "SaleDate", "SaleParty", "Item", "Qty", "Rate", "Item Amt"]
+        if is_sale
+        else ["PurNo", "PurDate", "PurParty", "Item", "Qty", "Rate", "Item Amt"]
+    )
+    aligns = ["L", "C", "L", "L", "R", "R", "R"]
 
-    # Group rows by (bill_date, bill_no, party_name) preserving order
-    bills: dict[tuple[str, str, str], list[dict]] = {}
-    for r in data.get("rows", []):
-        key = (
-            str(r.get("bill_date", "")),
-            str(r.get("bill_no", "")),
-            str(r.get("party_name", "")),
-        )
-        bills.setdefault(key, []).append(r)
-
-    def _draw_bill_header(bill_date: str, bill_no: str, party_name: str, continued: bool = False):
-        pdf.set_font("Helvetica", "B", 8.5)
-        pdf.set_fill_color(220, 230, 242)
-        suffix = " (cont.)" if continued else ""
-        header_text = f"Date: {_fmt_date(bill_date)}  |  Bill No: {bill_no}  |  Party: {party_name}{suffix}"
-        pdf.cell(total_w, 6.5, header_text, border=1, new_x="LMARGIN", new_y="NEXT", align="L", fill=True)
-
+    def _draw_table_header():
         pdf.set_font("Helvetica", "B", 8.0)
         pdf.set_fill_color(238, 242, 247)
+        pdf.set_text_color(0, 0, 0)
         for w, h, a in zip(col_widths, headers, aligns):
             pdf.cell(w, 6.0, h, border=1, align=a, fill=True)
         pdf.ln()
 
-    for (bill_date, bill_no, party_name), items in bills.items():
-        if pdf.get_y() > 260:
-            pdf.add_page()
-        _draw_bill_header(bill_date, bill_no, party_name)
-        pdf.set_font("Helvetica", "", 8.0)
+    _draw_table_header()
 
-        for idx, r in enumerate(items, start=1):
+    # Group rows by party_name, then by item_name
+    parties: dict[str, dict[str, list[dict]]] = {}
+    for r in data.get("rows", []):
+        p_name = str(r.get("party_name", ""))
+        i_name = str(r.get("item_name", ""))
+        parties.setdefault(p_name, {}).setdefault(i_name, []).append(r)
+
+    grand_qty = 0.0
+    grand_amt = 0.0
+
+    for p_name, items_map in parties.items():
+        party_qty = 0.0
+        party_amt = 0.0
+        for i_name, item_rows in items_map.items():
+            item_qty = 0.0
+            item_amt = 0.0
+            for r in item_rows:
+                if pdf.get_y() > 272:
+                    pdf.add_page()
+                    _draw_table_header()
+                q_val = float(r.get("qty", 0) or 0)
+                a_val = float(r.get("amount", 0) or 0)
+                item_qty += q_val
+                item_amt += a_val
+
+                pdf.set_font("Helvetica", "", 8.0)
+                pdf.set_text_color(0, 0, 0)
+                vals = [
+                    str(r.get("bill_no", ""))[:12],
+                    _fmt_date(str(r.get("bill_date", ""))),
+                    p_name[:24],
+                    i_name[:26],
+                    f"{q_val:.2f}",
+                    str(r.get("rate", "0.00")),
+                    f"{a_val:.2f}",
+                ]
+                for w, v, a in zip(col_widths, vals, aligns):
+                    pdf.cell(w, 5.6, v, border=1, align=a)
+                pdf.ln()
+
+            party_qty += item_qty
+            party_amt += item_amt
+
             if pdf.get_y() > 272:
                 pdf.add_page()
-                _draw_bill_header(bill_date, bill_no, party_name, continued=True)
-                pdf.set_font("Helvetica", "", 8.0)
-
-            vals = [
-                str(idx),
-                str(r.get("item_name", ""))[:58],
-                str(r.get("qty", "0.00")),
-                str(r.get("rate", "0.00")),
-                str(r.get("amount", "0.00")),
-            ]
-            for w, v, a in zip(col_widths, vals, aligns):
-                pdf.cell(w, 5.8, v, border=1, align=a)
+                _draw_table_header()
+            pdf.set_font("Helvetica", "B", 8.0)
+            pdf.set_text_color(0, 0, 180)
+            pdf.cell(sum(col_widths[:4]), 5.8, f"Item Total {i_name}"[:58], border=1, align="R")
+            pdf.cell(col_widths[4], 5.8, f"{item_qty:.2f}", border=1, align="R")
+            pdf.cell(col_widths[5], 5.8, "", border=1, align="R")
+            pdf.cell(col_widths[6], 5.8, f"{item_amt:.2f}", border=1, align="R")
             pdf.ln()
-        pdf.ln(3)
 
-    if pdf.get_y() > 258:
-        pdf.add_page()
+        grand_qty += party_qty
+        grand_amt += party_amt
 
-    label_w = sum(col_widths[:4])
-    val_w = col_widths[4]
-    pdf.set_font("Helvetica", "B", 8.5)
-    pdf.set_fill_color(240, 243, 247)
-    for label, val in [
-        ("Sub Total", str(data.get("total_amount", "0.00"))),
-        ("Adj.", str(data.get("total_adj", "0.00"))),
-        ("Net Total", str(data.get("net_total", "0.00"))),
-    ]:
-        pdf.cell(label_w, 6.2, label, border=1, align="R", fill=True)
-        pdf.cell(val_w, 6.2, val, border=1, align="R", fill=True)
+        if pdf.get_y() > 272:
+            pdf.add_page()
+            _draw_table_header()
+        pdf.set_font("Helvetica", "B", 8.0)
+        pdf.set_text_color(180, 0, 0)
+        pdf.cell(sum(col_widths[:4]), 6.0, f"Party Total {p_name}"[:58], border=1, align="R")
+        pdf.cell(col_widths[4], 6.0, f"{party_qty:.2f}", border=1, align="R")
+        pdf.cell(col_widths[5], 6.0, "", border=1, align="R")
+        pdf.cell(col_widths[6], 6.0, f"{party_amt:.2f}", border=1, align="R")
         pdf.ln()
+
+    if pdf.get_y() > 268:
+        pdf.add_page()
+        _draw_table_header()
+    pdf.set_font("Helvetica", "B", 8.5)
+    pdf.set_text_color(0, 0, 0)
+    pdf.set_fill_color(240, 243, 247)
+    pdf.cell(sum(col_widths[:4]), 6.2, "Grand Total", border=1, align="R", fill=True)
+    pdf.cell(col_widths[4], 6.2, f"{grand_qty:.2f}", border=1, align="R", fill=True)
+    pdf.cell(col_widths[5], 6.2, "", border=1, align="R", fill=True)
+    pdf.cell(col_widths[6], 6.2, f"{grand_amt:.2f}", border=1, align="R", fill=True)
+    pdf.ln()
 
     pdf.output(str(output_path))
     return output_path
@@ -476,7 +542,7 @@ def generate_report_pdf(
 
 
 def _generate_tx_details_pdf(data: dict, title: str, filename_prefix: str) -> Path:
-    """Generate a full A4 PDF for Sale Detail or Purchase Detail reports grouped by bill."""
+    """Generate a full A4 PDF for Sale Detail or Purchase Detail reports grouped by Party and Item."""
     REPORTS_DIR.mkdir(parents=True, exist_ok=True)
     output_path = REPORTS_DIR / f"{filename_prefix}_{uuid.uuid4().hex[:8]}.pdf"
     pdf = _new_full_a4_pdf()
@@ -494,78 +560,111 @@ def _generate_tx_details_pdf(data: dict, title: str, filename_prefix: str) -> Pa
         filters.append(f"To: {_fmt_date(data['date_to'])}")
     if data.get("party_name"):
         filters.append(f"Party: {data['party_name']}")
+    if data.get("item_name"):
+        filters.append(f"Item: {data['item_name']}")
     if filters:
         pdf.set_font("Helvetica", "", 8.5)
         pdf.cell(0, 5, " | ".join(filters), new_x="LMARGIN", new_y="NEXT", align="C")
     pdf.ln(2)
 
-    col_widths = [14, 110, 22, 22, 22]
-    headers = ["S.No", "Item", "Qty.", "Rate", "Amount"]
-    aligns = ["C", "L", "R", "R", "R"]
-    total_w = sum(col_widths)
+    is_sale = filename_prefix == "sale_details"
+    col_widths = [22, 22, 42, 46, 18, 18, 22]
+    headers = (
+        ["SaleNo", "SaleDate", "SaleParty", "Item", "Qty", "Rate", "Item Amt"]
+        if is_sale
+        else ["PurNo", "PurDate", "PurParty", "Item", "Qty", "Rate", "Item Amt"]
+    )
+    aligns = ["L", "C", "L", "L", "R", "R", "R"]
 
-    # Group rows by (bill_date, bill_no, party_name) preserving order
-    bills: dict[tuple[str, str, str], list[dict]] = {}
-    for r in data.get("rows", []):
-        key = (
-            str(r.get("bill_date", "")),
-            str(r.get("bill_no", "")),
-            str(r.get("party_name", "")),
-        )
-        bills.setdefault(key, []).append(r)
-
-    def _draw_bill_header(bill_date: str, bill_no: str, party_name: str, continued: bool = False):
-        pdf.set_font("Helvetica", "B", 8.5)
-        pdf.set_fill_color(220, 230, 242)
-        suffix = " (cont.)" if continued else ""
-        header_text = f"Date: {_fmt_date(bill_date)}  |  Bill No: {bill_no}  |  Party: {party_name}{suffix}"
-        pdf.cell(total_w, 6.5, header_text, border=1, new_x="LMARGIN", new_y="NEXT", align="L", fill=True)
-
+    def _draw_table_header():
         pdf.set_font("Helvetica", "B", 8.0)
         pdf.set_fill_color(238, 242, 247)
+        pdf.set_text_color(0, 0, 0)
         for w, h, a in zip(col_widths, headers, aligns):
             pdf.cell(w, 6.0, h, border=1, align=a, fill=True)
         pdf.ln()
 
-    for (bill_date, bill_no, party_name), items in bills.items():
-        if pdf.get_y() > 260:
-            pdf.add_page()
-        _draw_bill_header(bill_date, bill_no, party_name)
-        pdf.set_font("Helvetica", "", 8.0)
+    _draw_table_header()
 
-        for idx, r in enumerate(items, start=1):
+    # Group rows by party_name, then by item_name
+    parties: dict[str, dict[str, list[dict]]] = {}
+    for r in data.get("rows", []):
+        p_name = str(r.get("party_name", ""))
+        i_name = str(r.get("item_name", ""))
+        parties.setdefault(p_name, {}).setdefault(i_name, []).append(r)
+
+    grand_qty = 0.0
+    grand_amt = 0.0
+
+    for p_name, items_map in parties.items():
+        party_qty = 0.0
+        party_amt = 0.0
+        for i_name, item_rows in items_map.items():
+            item_qty = 0.0
+            item_amt = 0.0
+            for r in item_rows:
+                if pdf.get_y() > 272:
+                    pdf.add_page()
+                    _draw_table_header()
+                q_val = float(r.get("qty", 0) or 0)
+                a_val = float(r.get("amount", 0) or 0)
+                item_qty += q_val
+                item_amt += a_val
+
+                pdf.set_font("Helvetica", "", 8.0)
+                pdf.set_text_color(0, 0, 0)
+                vals = [
+                    str(r.get("bill_no", ""))[:12],
+                    _fmt_date(str(r.get("bill_date", ""))),
+                    p_name[:24],
+                    i_name[:26],
+                    f"{q_val:.2f}",
+                    str(r.get("rate", "0.00")),
+                    f"{a_val:.2f}",
+                ]
+                for w, v, a in zip(col_widths, vals, aligns):
+                    pdf.cell(w, 5.6, v, border=1, align=a)
+                pdf.ln()
+
+            party_qty += item_qty
+            party_amt += item_amt
+
             if pdf.get_y() > 272:
                 pdf.add_page()
-                _draw_bill_header(bill_date, bill_no, party_name, continued=True)
-                pdf.set_font("Helvetica", "", 8.0)
-
-            vals = [
-                str(idx),
-                str(r.get("item_name", ""))[:58],
-                str(r.get("qty", "0.00")),
-                str(r.get("rate", "0.00")),
-                str(r.get("amount", "0.00")),
-            ]
-            for w, v, a in zip(col_widths, vals, aligns):
-                pdf.cell(w, 5.8, v, border=1, align=a)
+                _draw_table_header()
+            pdf.set_font("Helvetica", "B", 8.0)
+            pdf.set_text_color(0, 0, 180)
+            pdf.cell(sum(col_widths[:4]), 5.8, f"Item Total {i_name}"[:58], border=1, align="R")
+            pdf.cell(col_widths[4], 5.8, f"{item_qty:.2f}", border=1, align="R")
+            pdf.cell(col_widths[5], 5.8, "", border=1, align="R")
+            pdf.cell(col_widths[6], 5.8, f"{item_amt:.2f}", border=1, align="R")
             pdf.ln()
-        pdf.ln(3)
 
-    if pdf.get_y() > 258:
-        pdf.add_page()
+        grand_qty += party_qty
+        grand_amt += party_amt
 
-    label_w = sum(col_widths[:4])
-    val_w = col_widths[4]
-    pdf.set_font("Helvetica", "B", 8.5)
-    pdf.set_fill_color(240, 243, 247)
-    for label, val in [
-        ("Sub Total", str(data.get("total_amount", "0.00"))),
-        ("Adj.", str(data.get("total_adj", "0.00"))),
-        ("Net Total", str(data.get("net_total", "0.00"))),
-    ]:
-        pdf.cell(label_w, 6.2, label, border=1, align="R", fill=True)
-        pdf.cell(val_w, 6.2, val, border=1, align="R", fill=True)
+        if pdf.get_y() > 272:
+            pdf.add_page()
+            _draw_table_header()
+        pdf.set_font("Helvetica", "B", 8.0)
+        pdf.set_text_color(180, 0, 0)
+        pdf.cell(sum(col_widths[:4]), 6.0, f"Party Total {p_name}"[:58], border=1, align="R")
+        pdf.cell(col_widths[4], 6.0, f"{party_qty:.2f}", border=1, align="R")
+        pdf.cell(col_widths[5], 6.0, "", border=1, align="R")
+        pdf.cell(col_widths[6], 6.0, f"{party_amt:.2f}", border=1, align="R")
         pdf.ln()
+
+    if pdf.get_y() > 268:
+        pdf.add_page()
+        _draw_table_header()
+    pdf.set_font("Helvetica", "B", 8.5)
+    pdf.set_text_color(0, 0, 0)
+    pdf.set_fill_color(240, 243, 247)
+    pdf.cell(sum(col_widths[:4]), 6.2, "Grand Total", border=1, align="R", fill=True)
+    pdf.cell(col_widths[4], 6.2, f"{grand_qty:.2f}", border=1, align="R", fill=True)
+    pdf.cell(col_widths[5], 6.2, "", border=1, align="R", fill=True)
+    pdf.cell(col_widths[6], 6.2, f"{grand_amt:.2f}", border=1, align="R", fill=True)
+    pdf.ln()
 
     pdf.output(str(output_path))
     return output_path
@@ -620,7 +719,7 @@ def generate_voucher_pdf(
 
 
 def _generate_tx_details_pdf(data: dict, title: str, filename_prefix: str) -> Path:
-    """Generate a full A4 PDF for Sale Detail or Purchase Detail reports grouped by bill."""
+    """Generate a full A4 PDF for Sale Detail or Purchase Detail reports grouped by Party and Item."""
     REPORTS_DIR.mkdir(parents=True, exist_ok=True)
     output_path = REPORTS_DIR / f"{filename_prefix}_{uuid.uuid4().hex[:8]}.pdf"
     pdf = _new_full_a4_pdf()
@@ -638,78 +737,111 @@ def _generate_tx_details_pdf(data: dict, title: str, filename_prefix: str) -> Pa
         filters.append(f"To: {_fmt_date(data['date_to'])}")
     if data.get("party_name"):
         filters.append(f"Party: {data['party_name']}")
+    if data.get("item_name"):
+        filters.append(f"Item: {data['item_name']}")
     if filters:
         pdf.set_font("Helvetica", "", 8.5)
         pdf.cell(0, 5, " | ".join(filters), new_x="LMARGIN", new_y="NEXT", align="C")
     pdf.ln(2)
 
-    col_widths = [14, 110, 22, 22, 22]
-    headers = ["S.No", "Item", "Qty.", "Rate", "Amount"]
-    aligns = ["C", "L", "R", "R", "R"]
-    total_w = sum(col_widths)
+    is_sale = filename_prefix == "sale_details"
+    col_widths = [22, 22, 42, 46, 18, 18, 22]
+    headers = (
+        ["SaleNo", "SaleDate", "SaleParty", "Item", "Qty", "Rate", "Item Amt"]
+        if is_sale
+        else ["PurNo", "PurDate", "PurParty", "Item", "Qty", "Rate", "Item Amt"]
+    )
+    aligns = ["L", "C", "L", "L", "R", "R", "R"]
 
-    # Group rows by (bill_date, bill_no, party_name) preserving order
-    bills: dict[tuple[str, str, str], list[dict]] = {}
-    for r in data.get("rows", []):
-        key = (
-            str(r.get("bill_date", "")),
-            str(r.get("bill_no", "")),
-            str(r.get("party_name", "")),
-        )
-        bills.setdefault(key, []).append(r)
-
-    def _draw_bill_header(bill_date: str, bill_no: str, party_name: str, continued: bool = False):
-        pdf.set_font("Helvetica", "B", 8.5)
-        pdf.set_fill_color(220, 230, 242)
-        suffix = " (cont.)" if continued else ""
-        header_text = f"Date: {_fmt_date(bill_date)}  |  Bill No: {bill_no}  |  Party: {party_name}{suffix}"
-        pdf.cell(total_w, 6.5, header_text, border=1, new_x="LMARGIN", new_y="NEXT", align="L", fill=True)
-
+    def _draw_table_header():
         pdf.set_font("Helvetica", "B", 8.0)
         pdf.set_fill_color(238, 242, 247)
+        pdf.set_text_color(0, 0, 0)
         for w, h, a in zip(col_widths, headers, aligns):
             pdf.cell(w, 6.0, h, border=1, align=a, fill=True)
         pdf.ln()
 
-    for (bill_date, bill_no, party_name), items in bills.items():
-        if pdf.get_y() > 260:
-            pdf.add_page()
-        _draw_bill_header(bill_date, bill_no, party_name)
-        pdf.set_font("Helvetica", "", 8.0)
+    _draw_table_header()
 
-        for idx, r in enumerate(items, start=1):
+    # Group rows by party_name, then by item_name
+    parties: dict[str, dict[str, list[dict]]] = {}
+    for r in data.get("rows", []):
+        p_name = str(r.get("party_name", ""))
+        i_name = str(r.get("item_name", ""))
+        parties.setdefault(p_name, {}).setdefault(i_name, []).append(r)
+
+    grand_qty = 0.0
+    grand_amt = 0.0
+
+    for p_name, items_map in parties.items():
+        party_qty = 0.0
+        party_amt = 0.0
+        for i_name, item_rows in items_map.items():
+            item_qty = 0.0
+            item_amt = 0.0
+            for r in item_rows:
+                if pdf.get_y() > 272:
+                    pdf.add_page()
+                    _draw_table_header()
+                q_val = float(r.get("qty", 0) or 0)
+                a_val = float(r.get("amount", 0) or 0)
+                item_qty += q_val
+                item_amt += a_val
+
+                pdf.set_font("Helvetica", "", 8.0)
+                pdf.set_text_color(0, 0, 0)
+                vals = [
+                    str(r.get("bill_no", ""))[:12],
+                    _fmt_date(str(r.get("bill_date", ""))),
+                    p_name[:24],
+                    i_name[:26],
+                    f"{q_val:.2f}",
+                    str(r.get("rate", "0.00")),
+                    f"{a_val:.2f}",
+                ]
+                for w, v, a in zip(col_widths, vals, aligns):
+                    pdf.cell(w, 5.6, v, border=1, align=a)
+                pdf.ln()
+
+            party_qty += item_qty
+            party_amt += item_amt
+
             if pdf.get_y() > 272:
                 pdf.add_page()
-                _draw_bill_header(bill_date, bill_no, party_name, continued=True)
-                pdf.set_font("Helvetica", "", 8.0)
-
-            vals = [
-                str(idx),
-                str(r.get("item_name", ""))[:58],
-                str(r.get("qty", "0.00")),
-                str(r.get("rate", "0.00")),
-                str(r.get("amount", "0.00")),
-            ]
-            for w, v, a in zip(col_widths, vals, aligns):
-                pdf.cell(w, 5.8, v, border=1, align=a)
+                _draw_table_header()
+            pdf.set_font("Helvetica", "B", 8.0)
+            pdf.set_text_color(0, 0, 180)
+            pdf.cell(sum(col_widths[:4]), 5.8, f"Item Total {i_name}"[:58], border=1, align="R")
+            pdf.cell(col_widths[4], 5.8, f"{item_qty:.2f}", border=1, align="R")
+            pdf.cell(col_widths[5], 5.8, "", border=1, align="R")
+            pdf.cell(col_widths[6], 5.8, f"{item_amt:.2f}", border=1, align="R")
             pdf.ln()
-        pdf.ln(3)
 
-    if pdf.get_y() > 258:
-        pdf.add_page()
+        grand_qty += party_qty
+        grand_amt += party_amt
 
-    label_w = sum(col_widths[:4])
-    val_w = col_widths[4]
-    pdf.set_font("Helvetica", "B", 8.5)
-    pdf.set_fill_color(240, 243, 247)
-    for label, val in [
-        ("Sub Total", str(data.get("total_amount", "0.00"))),
-        ("Adj.", str(data.get("total_adj", "0.00"))),
-        ("Net Total", str(data.get("net_total", "0.00"))),
-    ]:
-        pdf.cell(label_w, 6.2, label, border=1, align="R", fill=True)
-        pdf.cell(val_w, 6.2, val, border=1, align="R", fill=True)
+        if pdf.get_y() > 272:
+            pdf.add_page()
+            _draw_table_header()
+        pdf.set_font("Helvetica", "B", 8.0)
+        pdf.set_text_color(180, 0, 0)
+        pdf.cell(sum(col_widths[:4]), 6.0, f"Party Total {p_name}"[:58], border=1, align="R")
+        pdf.cell(col_widths[4], 6.0, f"{party_qty:.2f}", border=1, align="R")
+        pdf.cell(col_widths[5], 6.0, "", border=1, align="R")
+        pdf.cell(col_widths[6], 6.0, f"{party_amt:.2f}", border=1, align="R")
         pdf.ln()
+
+    if pdf.get_y() > 268:
+        pdf.add_page()
+        _draw_table_header()
+    pdf.set_font("Helvetica", "B", 8.5)
+    pdf.set_text_color(0, 0, 0)
+    pdf.set_fill_color(240, 243, 247)
+    pdf.cell(sum(col_widths[:4]), 6.2, "Grand Total", border=1, align="R", fill=True)
+    pdf.cell(col_widths[4], 6.2, f"{grand_qty:.2f}", border=1, align="R", fill=True)
+    pdf.cell(col_widths[5], 6.2, "", border=1, align="R", fill=True)
+    pdf.cell(col_widths[6], 6.2, f"{grand_amt:.2f}", border=1, align="R", fill=True)
+    pdf.ln()
 
     pdf.output(str(output_path))
     return output_path
@@ -797,7 +929,7 @@ def generate_party_statement_pdf(data: dict) -> Path:
 
 
 def _generate_tx_details_pdf(data: dict, title: str, filename_prefix: str) -> Path:
-    """Generate a full A4 PDF for Sale Detail or Purchase Detail reports grouped by bill."""
+    """Generate a full A4 PDF for Sale Detail or Purchase Detail reports grouped by Party and Item."""
     REPORTS_DIR.mkdir(parents=True, exist_ok=True)
     output_path = REPORTS_DIR / f"{filename_prefix}_{uuid.uuid4().hex[:8]}.pdf"
     pdf = _new_full_a4_pdf()
@@ -815,78 +947,111 @@ def _generate_tx_details_pdf(data: dict, title: str, filename_prefix: str) -> Pa
         filters.append(f"To: {_fmt_date(data['date_to'])}")
     if data.get("party_name"):
         filters.append(f"Party: {data['party_name']}")
+    if data.get("item_name"):
+        filters.append(f"Item: {data['item_name']}")
     if filters:
         pdf.set_font("Helvetica", "", 8.5)
         pdf.cell(0, 5, " | ".join(filters), new_x="LMARGIN", new_y="NEXT", align="C")
     pdf.ln(2)
 
-    col_widths = [14, 110, 22, 22, 22]
-    headers = ["S.No", "Item", "Qty.", "Rate", "Amount"]
-    aligns = ["C", "L", "R", "R", "R"]
-    total_w = sum(col_widths)
+    is_sale = filename_prefix == "sale_details"
+    col_widths = [22, 22, 42, 46, 18, 18, 22]
+    headers = (
+        ["SaleNo", "SaleDate", "SaleParty", "Item", "Qty", "Rate", "Item Amt"]
+        if is_sale
+        else ["PurNo", "PurDate", "PurParty", "Item", "Qty", "Rate", "Item Amt"]
+    )
+    aligns = ["L", "C", "L", "L", "R", "R", "R"]
 
-    # Group rows by (bill_date, bill_no, party_name) preserving order
-    bills: dict[tuple[str, str, str], list[dict]] = {}
-    for r in data.get("rows", []):
-        key = (
-            str(r.get("bill_date", "")),
-            str(r.get("bill_no", "")),
-            str(r.get("party_name", "")),
-        )
-        bills.setdefault(key, []).append(r)
-
-    def _draw_bill_header(bill_date: str, bill_no: str, party_name: str, continued: bool = False):
-        pdf.set_font("Helvetica", "B", 8.5)
-        pdf.set_fill_color(220, 230, 242)
-        suffix = " (cont.)" if continued else ""
-        header_text = f"Date: {_fmt_date(bill_date)}  |  Bill No: {bill_no}  |  Party: {party_name}{suffix}"
-        pdf.cell(total_w, 6.5, header_text, border=1, new_x="LMARGIN", new_y="NEXT", align="L", fill=True)
-
+    def _draw_table_header():
         pdf.set_font("Helvetica", "B", 8.0)
         pdf.set_fill_color(238, 242, 247)
+        pdf.set_text_color(0, 0, 0)
         for w, h, a in zip(col_widths, headers, aligns):
             pdf.cell(w, 6.0, h, border=1, align=a, fill=True)
         pdf.ln()
 
-    for (bill_date, bill_no, party_name), items in bills.items():
-        if pdf.get_y() > 260:
-            pdf.add_page()
-        _draw_bill_header(bill_date, bill_no, party_name)
-        pdf.set_font("Helvetica", "", 8.0)
+    _draw_table_header()
 
-        for idx, r in enumerate(items, start=1):
+    # Group rows by party_name, then by item_name
+    parties: dict[str, dict[str, list[dict]]] = {}
+    for r in data.get("rows", []):
+        p_name = str(r.get("party_name", ""))
+        i_name = str(r.get("item_name", ""))
+        parties.setdefault(p_name, {}).setdefault(i_name, []).append(r)
+
+    grand_qty = 0.0
+    grand_amt = 0.0
+
+    for p_name, items_map in parties.items():
+        party_qty = 0.0
+        party_amt = 0.0
+        for i_name, item_rows in items_map.items():
+            item_qty = 0.0
+            item_amt = 0.0
+            for r in item_rows:
+                if pdf.get_y() > 272:
+                    pdf.add_page()
+                    _draw_table_header()
+                q_val = float(r.get("qty", 0) or 0)
+                a_val = float(r.get("amount", 0) or 0)
+                item_qty += q_val
+                item_amt += a_val
+
+                pdf.set_font("Helvetica", "", 8.0)
+                pdf.set_text_color(0, 0, 0)
+                vals = [
+                    str(r.get("bill_no", ""))[:12],
+                    _fmt_date(str(r.get("bill_date", ""))),
+                    p_name[:24],
+                    i_name[:26],
+                    f"{q_val:.2f}",
+                    str(r.get("rate", "0.00")),
+                    f"{a_val:.2f}",
+                ]
+                for w, v, a in zip(col_widths, vals, aligns):
+                    pdf.cell(w, 5.6, v, border=1, align=a)
+                pdf.ln()
+
+            party_qty += item_qty
+            party_amt += item_amt
+
             if pdf.get_y() > 272:
                 pdf.add_page()
-                _draw_bill_header(bill_date, bill_no, party_name, continued=True)
-                pdf.set_font("Helvetica", "", 8.0)
-
-            vals = [
-                str(idx),
-                str(r.get("item_name", ""))[:58],
-                str(r.get("qty", "0.00")),
-                str(r.get("rate", "0.00")),
-                str(r.get("amount", "0.00")),
-            ]
-            for w, v, a in zip(col_widths, vals, aligns):
-                pdf.cell(w, 5.8, v, border=1, align=a)
+                _draw_table_header()
+            pdf.set_font("Helvetica", "B", 8.0)
+            pdf.set_text_color(0, 0, 180)
+            pdf.cell(sum(col_widths[:4]), 5.8, f"Item Total {i_name}"[:58], border=1, align="R")
+            pdf.cell(col_widths[4], 5.8, f"{item_qty:.2f}", border=1, align="R")
+            pdf.cell(col_widths[5], 5.8, "", border=1, align="R")
+            pdf.cell(col_widths[6], 5.8, f"{item_amt:.2f}", border=1, align="R")
             pdf.ln()
-        pdf.ln(3)
 
-    if pdf.get_y() > 258:
-        pdf.add_page()
+        grand_qty += party_qty
+        grand_amt += party_amt
 
-    label_w = sum(col_widths[:4])
-    val_w = col_widths[4]
-    pdf.set_font("Helvetica", "B", 8.5)
-    pdf.set_fill_color(240, 243, 247)
-    for label, val in [
-        ("Sub Total", str(data.get("total_amount", "0.00"))),
-        ("Adj.", str(data.get("total_adj", "0.00"))),
-        ("Net Total", str(data.get("net_total", "0.00"))),
-    ]:
-        pdf.cell(label_w, 6.2, label, border=1, align="R", fill=True)
-        pdf.cell(val_w, 6.2, val, border=1, align="R", fill=True)
+        if pdf.get_y() > 272:
+            pdf.add_page()
+            _draw_table_header()
+        pdf.set_font("Helvetica", "B", 8.0)
+        pdf.set_text_color(180, 0, 0)
+        pdf.cell(sum(col_widths[:4]), 6.0, f"Party Total {p_name}"[:58], border=1, align="R")
+        pdf.cell(col_widths[4], 6.0, f"{party_qty:.2f}", border=1, align="R")
+        pdf.cell(col_widths[5], 6.0, "", border=1, align="R")
+        pdf.cell(col_widths[6], 6.0, f"{party_amt:.2f}", border=1, align="R")
         pdf.ln()
+
+    if pdf.get_y() > 268:
+        pdf.add_page()
+        _draw_table_header()
+    pdf.set_font("Helvetica", "B", 8.5)
+    pdf.set_text_color(0, 0, 0)
+    pdf.set_fill_color(240, 243, 247)
+    pdf.cell(sum(col_widths[:4]), 6.2, "Grand Total", border=1, align="R", fill=True)
+    pdf.cell(col_widths[4], 6.2, f"{grand_qty:.2f}", border=1, align="R", fill=True)
+    pdf.cell(col_widths[5], 6.2, "", border=1, align="R", fill=True)
+    pdf.cell(col_widths[6], 6.2, f"{grand_amt:.2f}", border=1, align="R", fill=True)
+    pdf.ln()
 
     pdf.output(str(output_path))
     return output_path
@@ -950,7 +1115,7 @@ def generate_all_party_balance_pdf(data: dict) -> Path:
 
 
 def _generate_tx_details_pdf(data: dict, title: str, filename_prefix: str) -> Path:
-    """Generate a full A4 PDF for Sale Detail or Purchase Detail reports grouped by bill."""
+    """Generate a full A4 PDF for Sale Detail or Purchase Detail reports grouped by Party and Item."""
     REPORTS_DIR.mkdir(parents=True, exist_ok=True)
     output_path = REPORTS_DIR / f"{filename_prefix}_{uuid.uuid4().hex[:8]}.pdf"
     pdf = _new_full_a4_pdf()
@@ -968,78 +1133,111 @@ def _generate_tx_details_pdf(data: dict, title: str, filename_prefix: str) -> Pa
         filters.append(f"To: {_fmt_date(data['date_to'])}")
     if data.get("party_name"):
         filters.append(f"Party: {data['party_name']}")
+    if data.get("item_name"):
+        filters.append(f"Item: {data['item_name']}")
     if filters:
         pdf.set_font("Helvetica", "", 8.5)
         pdf.cell(0, 5, " | ".join(filters), new_x="LMARGIN", new_y="NEXT", align="C")
     pdf.ln(2)
 
-    col_widths = [14, 110, 22, 22, 22]
-    headers = ["S.No", "Item", "Qty.", "Rate", "Amount"]
-    aligns = ["C", "L", "R", "R", "R"]
-    total_w = sum(col_widths)
+    is_sale = filename_prefix == "sale_details"
+    col_widths = [22, 22, 42, 46, 18, 18, 22]
+    headers = (
+        ["SaleNo", "SaleDate", "SaleParty", "Item", "Qty", "Rate", "Item Amt"]
+        if is_sale
+        else ["PurNo", "PurDate", "PurParty", "Item", "Qty", "Rate", "Item Amt"]
+    )
+    aligns = ["L", "C", "L", "L", "R", "R", "R"]
 
-    # Group rows by (bill_date, bill_no, party_name) preserving order
-    bills: dict[tuple[str, str, str], list[dict]] = {}
-    for r in data.get("rows", []):
-        key = (
-            str(r.get("bill_date", "")),
-            str(r.get("bill_no", "")),
-            str(r.get("party_name", "")),
-        )
-        bills.setdefault(key, []).append(r)
-
-    def _draw_bill_header(bill_date: str, bill_no: str, party_name: str, continued: bool = False):
-        pdf.set_font("Helvetica", "B", 8.5)
-        pdf.set_fill_color(220, 230, 242)
-        suffix = " (cont.)" if continued else ""
-        header_text = f"Date: {_fmt_date(bill_date)}  |  Bill No: {bill_no}  |  Party: {party_name}{suffix}"
-        pdf.cell(total_w, 6.5, header_text, border=1, new_x="LMARGIN", new_y="NEXT", align="L", fill=True)
-
+    def _draw_table_header():
         pdf.set_font("Helvetica", "B", 8.0)
         pdf.set_fill_color(238, 242, 247)
+        pdf.set_text_color(0, 0, 0)
         for w, h, a in zip(col_widths, headers, aligns):
             pdf.cell(w, 6.0, h, border=1, align=a, fill=True)
         pdf.ln()
 
-    for (bill_date, bill_no, party_name), items in bills.items():
-        if pdf.get_y() > 260:
-            pdf.add_page()
-        _draw_bill_header(bill_date, bill_no, party_name)
-        pdf.set_font("Helvetica", "", 8.0)
+    _draw_table_header()
 
-        for idx, r in enumerate(items, start=1):
+    # Group rows by party_name, then by item_name
+    parties: dict[str, dict[str, list[dict]]] = {}
+    for r in data.get("rows", []):
+        p_name = str(r.get("party_name", ""))
+        i_name = str(r.get("item_name", ""))
+        parties.setdefault(p_name, {}).setdefault(i_name, []).append(r)
+
+    grand_qty = 0.0
+    grand_amt = 0.0
+
+    for p_name, items_map in parties.items():
+        party_qty = 0.0
+        party_amt = 0.0
+        for i_name, item_rows in items_map.items():
+            item_qty = 0.0
+            item_amt = 0.0
+            for r in item_rows:
+                if pdf.get_y() > 272:
+                    pdf.add_page()
+                    _draw_table_header()
+                q_val = float(r.get("qty", 0) or 0)
+                a_val = float(r.get("amount", 0) or 0)
+                item_qty += q_val
+                item_amt += a_val
+
+                pdf.set_font("Helvetica", "", 8.0)
+                pdf.set_text_color(0, 0, 0)
+                vals = [
+                    str(r.get("bill_no", ""))[:12],
+                    _fmt_date(str(r.get("bill_date", ""))),
+                    p_name[:24],
+                    i_name[:26],
+                    f"{q_val:.2f}",
+                    str(r.get("rate", "0.00")),
+                    f"{a_val:.2f}",
+                ]
+                for w, v, a in zip(col_widths, vals, aligns):
+                    pdf.cell(w, 5.6, v, border=1, align=a)
+                pdf.ln()
+
+            party_qty += item_qty
+            party_amt += item_amt
+
             if pdf.get_y() > 272:
                 pdf.add_page()
-                _draw_bill_header(bill_date, bill_no, party_name, continued=True)
-                pdf.set_font("Helvetica", "", 8.0)
-
-            vals = [
-                str(idx),
-                str(r.get("item_name", ""))[:58],
-                str(r.get("qty", "0.00")),
-                str(r.get("rate", "0.00")),
-                str(r.get("amount", "0.00")),
-            ]
-            for w, v, a in zip(col_widths, vals, aligns):
-                pdf.cell(w, 5.8, v, border=1, align=a)
+                _draw_table_header()
+            pdf.set_font("Helvetica", "B", 8.0)
+            pdf.set_text_color(0, 0, 180)
+            pdf.cell(sum(col_widths[:4]), 5.8, f"Item Total {i_name}"[:58], border=1, align="R")
+            pdf.cell(col_widths[4], 5.8, f"{item_qty:.2f}", border=1, align="R")
+            pdf.cell(col_widths[5], 5.8, "", border=1, align="R")
+            pdf.cell(col_widths[6], 5.8, f"{item_amt:.2f}", border=1, align="R")
             pdf.ln()
-        pdf.ln(3)
 
-    if pdf.get_y() > 258:
-        pdf.add_page()
+        grand_qty += party_qty
+        grand_amt += party_amt
 
-    label_w = sum(col_widths[:4])
-    val_w = col_widths[4]
-    pdf.set_font("Helvetica", "B", 8.5)
-    pdf.set_fill_color(240, 243, 247)
-    for label, val in [
-        ("Sub Total", str(data.get("total_amount", "0.00"))),
-        ("Adj.", str(data.get("total_adj", "0.00"))),
-        ("Net Total", str(data.get("net_total", "0.00"))),
-    ]:
-        pdf.cell(label_w, 6.2, label, border=1, align="R", fill=True)
-        pdf.cell(val_w, 6.2, val, border=1, align="R", fill=True)
+        if pdf.get_y() > 272:
+            pdf.add_page()
+            _draw_table_header()
+        pdf.set_font("Helvetica", "B", 8.0)
+        pdf.set_text_color(180, 0, 0)
+        pdf.cell(sum(col_widths[:4]), 6.0, f"Party Total {p_name}"[:58], border=1, align="R")
+        pdf.cell(col_widths[4], 6.0, f"{party_qty:.2f}", border=1, align="R")
+        pdf.cell(col_widths[5], 6.0, "", border=1, align="R")
+        pdf.cell(col_widths[6], 6.0, f"{party_amt:.2f}", border=1, align="R")
         pdf.ln()
+
+    if pdf.get_y() > 268:
+        pdf.add_page()
+        _draw_table_header()
+    pdf.set_font("Helvetica", "B", 8.5)
+    pdf.set_text_color(0, 0, 0)
+    pdf.set_fill_color(240, 243, 247)
+    pdf.cell(sum(col_widths[:4]), 6.2, "Grand Total", border=1, align="R", fill=True)
+    pdf.cell(col_widths[4], 6.2, f"{grand_qty:.2f}", border=1, align="R", fill=True)
+    pdf.cell(col_widths[5], 6.2, "", border=1, align="R", fill=True)
+    pdf.cell(col_widths[6], 6.2, f"{grand_amt:.2f}", border=1, align="R", fill=True)
+    pdf.ln()
 
     pdf.output(str(output_path))
     return output_path
@@ -1102,7 +1300,7 @@ def generate_item_statement_pdf(data: dict) -> Path:
 
 
 def _generate_tx_details_pdf(data: dict, title: str, filename_prefix: str) -> Path:
-    """Generate a full A4 PDF for Sale Detail or Purchase Detail reports grouped by bill."""
+    """Generate a full A4 PDF for Sale Detail or Purchase Detail reports grouped by Party and Item."""
     REPORTS_DIR.mkdir(parents=True, exist_ok=True)
     output_path = REPORTS_DIR / f"{filename_prefix}_{uuid.uuid4().hex[:8]}.pdf"
     pdf = _new_full_a4_pdf()
@@ -1120,78 +1318,111 @@ def _generate_tx_details_pdf(data: dict, title: str, filename_prefix: str) -> Pa
         filters.append(f"To: {_fmt_date(data['date_to'])}")
     if data.get("party_name"):
         filters.append(f"Party: {data['party_name']}")
+    if data.get("item_name"):
+        filters.append(f"Item: {data['item_name']}")
     if filters:
         pdf.set_font("Helvetica", "", 8.5)
         pdf.cell(0, 5, " | ".join(filters), new_x="LMARGIN", new_y="NEXT", align="C")
     pdf.ln(2)
 
-    col_widths = [14, 110, 22, 22, 22]
-    headers = ["S.No", "Item", "Qty.", "Rate", "Amount"]
-    aligns = ["C", "L", "R", "R", "R"]
-    total_w = sum(col_widths)
+    is_sale = filename_prefix == "sale_details"
+    col_widths = [22, 22, 42, 46, 18, 18, 22]
+    headers = (
+        ["SaleNo", "SaleDate", "SaleParty", "Item", "Qty", "Rate", "Item Amt"]
+        if is_sale
+        else ["PurNo", "PurDate", "PurParty", "Item", "Qty", "Rate", "Item Amt"]
+    )
+    aligns = ["L", "C", "L", "L", "R", "R", "R"]
 
-    # Group rows by (bill_date, bill_no, party_name) preserving order
-    bills: dict[tuple[str, str, str], list[dict]] = {}
-    for r in data.get("rows", []):
-        key = (
-            str(r.get("bill_date", "")),
-            str(r.get("bill_no", "")),
-            str(r.get("party_name", "")),
-        )
-        bills.setdefault(key, []).append(r)
-
-    def _draw_bill_header(bill_date: str, bill_no: str, party_name: str, continued: bool = False):
-        pdf.set_font("Helvetica", "B", 8.5)
-        pdf.set_fill_color(220, 230, 242)
-        suffix = " (cont.)" if continued else ""
-        header_text = f"Date: {_fmt_date(bill_date)}  |  Bill No: {bill_no}  |  Party: {party_name}{suffix}"
-        pdf.cell(total_w, 6.5, header_text, border=1, new_x="LMARGIN", new_y="NEXT", align="L", fill=True)
-
+    def _draw_table_header():
         pdf.set_font("Helvetica", "B", 8.0)
         pdf.set_fill_color(238, 242, 247)
+        pdf.set_text_color(0, 0, 0)
         for w, h, a in zip(col_widths, headers, aligns):
             pdf.cell(w, 6.0, h, border=1, align=a, fill=True)
         pdf.ln()
 
-    for (bill_date, bill_no, party_name), items in bills.items():
-        if pdf.get_y() > 260:
-            pdf.add_page()
-        _draw_bill_header(bill_date, bill_no, party_name)
-        pdf.set_font("Helvetica", "", 8.0)
+    _draw_table_header()
 
-        for idx, r in enumerate(items, start=1):
+    # Group rows by party_name, then by item_name
+    parties: dict[str, dict[str, list[dict]]] = {}
+    for r in data.get("rows", []):
+        p_name = str(r.get("party_name", ""))
+        i_name = str(r.get("item_name", ""))
+        parties.setdefault(p_name, {}).setdefault(i_name, []).append(r)
+
+    grand_qty = 0.0
+    grand_amt = 0.0
+
+    for p_name, items_map in parties.items():
+        party_qty = 0.0
+        party_amt = 0.0
+        for i_name, item_rows in items_map.items():
+            item_qty = 0.0
+            item_amt = 0.0
+            for r in item_rows:
+                if pdf.get_y() > 272:
+                    pdf.add_page()
+                    _draw_table_header()
+                q_val = float(r.get("qty", 0) or 0)
+                a_val = float(r.get("amount", 0) or 0)
+                item_qty += q_val
+                item_amt += a_val
+
+                pdf.set_font("Helvetica", "", 8.0)
+                pdf.set_text_color(0, 0, 0)
+                vals = [
+                    str(r.get("bill_no", ""))[:12],
+                    _fmt_date(str(r.get("bill_date", ""))),
+                    p_name[:24],
+                    i_name[:26],
+                    f"{q_val:.2f}",
+                    str(r.get("rate", "0.00")),
+                    f"{a_val:.2f}",
+                ]
+                for w, v, a in zip(col_widths, vals, aligns):
+                    pdf.cell(w, 5.6, v, border=1, align=a)
+                pdf.ln()
+
+            party_qty += item_qty
+            party_amt += item_amt
+
             if pdf.get_y() > 272:
                 pdf.add_page()
-                _draw_bill_header(bill_date, bill_no, party_name, continued=True)
-                pdf.set_font("Helvetica", "", 8.0)
-
-            vals = [
-                str(idx),
-                str(r.get("item_name", ""))[:58],
-                str(r.get("qty", "0.00")),
-                str(r.get("rate", "0.00")),
-                str(r.get("amount", "0.00")),
-            ]
-            for w, v, a in zip(col_widths, vals, aligns):
-                pdf.cell(w, 5.8, v, border=1, align=a)
+                _draw_table_header()
+            pdf.set_font("Helvetica", "B", 8.0)
+            pdf.set_text_color(0, 0, 180)
+            pdf.cell(sum(col_widths[:4]), 5.8, f"Item Total {i_name}"[:58], border=1, align="R")
+            pdf.cell(col_widths[4], 5.8, f"{item_qty:.2f}", border=1, align="R")
+            pdf.cell(col_widths[5], 5.8, "", border=1, align="R")
+            pdf.cell(col_widths[6], 5.8, f"{item_amt:.2f}", border=1, align="R")
             pdf.ln()
-        pdf.ln(3)
 
-    if pdf.get_y() > 258:
-        pdf.add_page()
+        grand_qty += party_qty
+        grand_amt += party_amt
 
-    label_w = sum(col_widths[:4])
-    val_w = col_widths[4]
-    pdf.set_font("Helvetica", "B", 8.5)
-    pdf.set_fill_color(240, 243, 247)
-    for label, val in [
-        ("Sub Total", str(data.get("total_amount", "0.00"))),
-        ("Adj.", str(data.get("total_adj", "0.00"))),
-        ("Net Total", str(data.get("net_total", "0.00"))),
-    ]:
-        pdf.cell(label_w, 6.2, label, border=1, align="R", fill=True)
-        pdf.cell(val_w, 6.2, val, border=1, align="R", fill=True)
+        if pdf.get_y() > 272:
+            pdf.add_page()
+            _draw_table_header()
+        pdf.set_font("Helvetica", "B", 8.0)
+        pdf.set_text_color(180, 0, 0)
+        pdf.cell(sum(col_widths[:4]), 6.0, f"Party Total {p_name}"[:58], border=1, align="R")
+        pdf.cell(col_widths[4], 6.0, f"{party_qty:.2f}", border=1, align="R")
+        pdf.cell(col_widths[5], 6.0, "", border=1, align="R")
+        pdf.cell(col_widths[6], 6.0, f"{party_amt:.2f}", border=1, align="R")
         pdf.ln()
+
+    if pdf.get_y() > 268:
+        pdf.add_page()
+        _draw_table_header()
+    pdf.set_font("Helvetica", "B", 8.5)
+    pdf.set_text_color(0, 0, 0)
+    pdf.set_fill_color(240, 243, 247)
+    pdf.cell(sum(col_widths[:4]), 6.2, "Grand Total", border=1, align="R", fill=True)
+    pdf.cell(col_widths[4], 6.2, f"{grand_qty:.2f}", border=1, align="R", fill=True)
+    pdf.cell(col_widths[5], 6.2, "", border=1, align="R", fill=True)
+    pdf.cell(col_widths[6], 6.2, f"{grand_amt:.2f}", border=1, align="R", fill=True)
+    pdf.ln()
 
     pdf.output(str(output_path))
     return output_path
@@ -1293,7 +1524,7 @@ def generate_all_item_stock_pdf(data: dict) -> Path:
 
 
 def _generate_tx_details_pdf(data: dict, title: str, filename_prefix: str) -> Path:
-    """Generate a full A4 PDF for Sale Detail or Purchase Detail reports grouped by bill."""
+    """Generate a full A4 PDF for Sale Detail or Purchase Detail reports grouped by Party and Item."""
     REPORTS_DIR.mkdir(parents=True, exist_ok=True)
     output_path = REPORTS_DIR / f"{filename_prefix}_{uuid.uuid4().hex[:8]}.pdf"
     pdf = _new_full_a4_pdf()
@@ -1311,78 +1542,111 @@ def _generate_tx_details_pdf(data: dict, title: str, filename_prefix: str) -> Pa
         filters.append(f"To: {_fmt_date(data['date_to'])}")
     if data.get("party_name"):
         filters.append(f"Party: {data['party_name']}")
+    if data.get("item_name"):
+        filters.append(f"Item: {data['item_name']}")
     if filters:
         pdf.set_font("Helvetica", "", 8.5)
         pdf.cell(0, 5, " | ".join(filters), new_x="LMARGIN", new_y="NEXT", align="C")
     pdf.ln(2)
 
-    col_widths = [14, 110, 22, 22, 22]
-    headers = ["S.No", "Item", "Qty.", "Rate", "Amount"]
-    aligns = ["C", "L", "R", "R", "R"]
-    total_w = sum(col_widths)
+    is_sale = filename_prefix == "sale_details"
+    col_widths = [22, 22, 42, 46, 18, 18, 22]
+    headers = (
+        ["SaleNo", "SaleDate", "SaleParty", "Item", "Qty", "Rate", "Item Amt"]
+        if is_sale
+        else ["PurNo", "PurDate", "PurParty", "Item", "Qty", "Rate", "Item Amt"]
+    )
+    aligns = ["L", "C", "L", "L", "R", "R", "R"]
 
-    # Group rows by (bill_date, bill_no, party_name) preserving order
-    bills: dict[tuple[str, str, str], list[dict]] = {}
-    for r in data.get("rows", []):
-        key = (
-            str(r.get("bill_date", "")),
-            str(r.get("bill_no", "")),
-            str(r.get("party_name", "")),
-        )
-        bills.setdefault(key, []).append(r)
-
-    def _draw_bill_header(bill_date: str, bill_no: str, party_name: str, continued: bool = False):
-        pdf.set_font("Helvetica", "B", 8.5)
-        pdf.set_fill_color(220, 230, 242)
-        suffix = " (cont.)" if continued else ""
-        header_text = f"Date: {_fmt_date(bill_date)}  |  Bill No: {bill_no}  |  Party: {party_name}{suffix}"
-        pdf.cell(total_w, 6.5, header_text, border=1, new_x="LMARGIN", new_y="NEXT", align="L", fill=True)
-
+    def _draw_table_header():
         pdf.set_font("Helvetica", "B", 8.0)
         pdf.set_fill_color(238, 242, 247)
+        pdf.set_text_color(0, 0, 0)
         for w, h, a in zip(col_widths, headers, aligns):
             pdf.cell(w, 6.0, h, border=1, align=a, fill=True)
         pdf.ln()
 
-    for (bill_date, bill_no, party_name), items in bills.items():
-        if pdf.get_y() > 260:
-            pdf.add_page()
-        _draw_bill_header(bill_date, bill_no, party_name)
-        pdf.set_font("Helvetica", "", 8.0)
+    _draw_table_header()
 
-        for idx, r in enumerate(items, start=1):
+    # Group rows by party_name, then by item_name
+    parties: dict[str, dict[str, list[dict]]] = {}
+    for r in data.get("rows", []):
+        p_name = str(r.get("party_name", ""))
+        i_name = str(r.get("item_name", ""))
+        parties.setdefault(p_name, {}).setdefault(i_name, []).append(r)
+
+    grand_qty = 0.0
+    grand_amt = 0.0
+
+    for p_name, items_map in parties.items():
+        party_qty = 0.0
+        party_amt = 0.0
+        for i_name, item_rows in items_map.items():
+            item_qty = 0.0
+            item_amt = 0.0
+            for r in item_rows:
+                if pdf.get_y() > 272:
+                    pdf.add_page()
+                    _draw_table_header()
+                q_val = float(r.get("qty", 0) or 0)
+                a_val = float(r.get("amount", 0) or 0)
+                item_qty += q_val
+                item_amt += a_val
+
+                pdf.set_font("Helvetica", "", 8.0)
+                pdf.set_text_color(0, 0, 0)
+                vals = [
+                    str(r.get("bill_no", ""))[:12],
+                    _fmt_date(str(r.get("bill_date", ""))),
+                    p_name[:24],
+                    i_name[:26],
+                    f"{q_val:.2f}",
+                    str(r.get("rate", "0.00")),
+                    f"{a_val:.2f}",
+                ]
+                for w, v, a in zip(col_widths, vals, aligns):
+                    pdf.cell(w, 5.6, v, border=1, align=a)
+                pdf.ln()
+
+            party_qty += item_qty
+            party_amt += item_amt
+
             if pdf.get_y() > 272:
                 pdf.add_page()
-                _draw_bill_header(bill_date, bill_no, party_name, continued=True)
-                pdf.set_font("Helvetica", "", 8.0)
-
-            vals = [
-                str(idx),
-                str(r.get("item_name", ""))[:58],
-                str(r.get("qty", "0.00")),
-                str(r.get("rate", "0.00")),
-                str(r.get("amount", "0.00")),
-            ]
-            for w, v, a in zip(col_widths, vals, aligns):
-                pdf.cell(w, 5.8, v, border=1, align=a)
+                _draw_table_header()
+            pdf.set_font("Helvetica", "B", 8.0)
+            pdf.set_text_color(0, 0, 180)
+            pdf.cell(sum(col_widths[:4]), 5.8, f"Item Total {i_name}"[:58], border=1, align="R")
+            pdf.cell(col_widths[4], 5.8, f"{item_qty:.2f}", border=1, align="R")
+            pdf.cell(col_widths[5], 5.8, "", border=1, align="R")
+            pdf.cell(col_widths[6], 5.8, f"{item_amt:.2f}", border=1, align="R")
             pdf.ln()
-        pdf.ln(3)
 
-    if pdf.get_y() > 258:
-        pdf.add_page()
+        grand_qty += party_qty
+        grand_amt += party_amt
 
-    label_w = sum(col_widths[:4])
-    val_w = col_widths[4]
-    pdf.set_font("Helvetica", "B", 8.5)
-    pdf.set_fill_color(240, 243, 247)
-    for label, val in [
-        ("Sub Total", str(data.get("total_amount", "0.00"))),
-        ("Adj.", str(data.get("total_adj", "0.00"))),
-        ("Net Total", str(data.get("net_total", "0.00"))),
-    ]:
-        pdf.cell(label_w, 6.2, label, border=1, align="R", fill=True)
-        pdf.cell(val_w, 6.2, val, border=1, align="R", fill=True)
+        if pdf.get_y() > 272:
+            pdf.add_page()
+            _draw_table_header()
+        pdf.set_font("Helvetica", "B", 8.0)
+        pdf.set_text_color(180, 0, 0)
+        pdf.cell(sum(col_widths[:4]), 6.0, f"Party Total {p_name}"[:58], border=1, align="R")
+        pdf.cell(col_widths[4], 6.0, f"{party_qty:.2f}", border=1, align="R")
+        pdf.cell(col_widths[5], 6.0, "", border=1, align="R")
+        pdf.cell(col_widths[6], 6.0, f"{party_amt:.2f}", border=1, align="R")
         pdf.ln()
+
+    if pdf.get_y() > 268:
+        pdf.add_page()
+        _draw_table_header()
+    pdf.set_font("Helvetica", "B", 8.5)
+    pdf.set_text_color(0, 0, 0)
+    pdf.set_fill_color(240, 243, 247)
+    pdf.cell(sum(col_widths[:4]), 6.2, "Grand Total", border=1, align="R", fill=True)
+    pdf.cell(col_widths[4], 6.2, f"{grand_qty:.2f}", border=1, align="R", fill=True)
+    pdf.cell(col_widths[5], 6.2, "", border=1, align="R", fill=True)
+    pdf.cell(col_widths[6], 6.2, f"{grand_amt:.2f}", border=1, align="R", fill=True)
+    pdf.ln()
 
     pdf.output(str(output_path))
     return output_path
@@ -1449,7 +1713,7 @@ def generate_parties_by_city_pdf(data: dict) -> Path:
 
 
 def _generate_tx_details_pdf(data: dict, title: str, filename_prefix: str) -> Path:
-    """Generate a full A4 PDF for Sale Detail or Purchase Detail reports grouped by bill."""
+    """Generate a full A4 PDF for Sale Detail or Purchase Detail reports grouped by Party and Item."""
     REPORTS_DIR.mkdir(parents=True, exist_ok=True)
     output_path = REPORTS_DIR / f"{filename_prefix}_{uuid.uuid4().hex[:8]}.pdf"
     pdf = _new_full_a4_pdf()
@@ -1467,78 +1731,111 @@ def _generate_tx_details_pdf(data: dict, title: str, filename_prefix: str) -> Pa
         filters.append(f"To: {_fmt_date(data['date_to'])}")
     if data.get("party_name"):
         filters.append(f"Party: {data['party_name']}")
+    if data.get("item_name"):
+        filters.append(f"Item: {data['item_name']}")
     if filters:
         pdf.set_font("Helvetica", "", 8.5)
         pdf.cell(0, 5, " | ".join(filters), new_x="LMARGIN", new_y="NEXT", align="C")
     pdf.ln(2)
 
-    col_widths = [14, 110, 22, 22, 22]
-    headers = ["S.No", "Item", "Qty.", "Rate", "Amount"]
-    aligns = ["C", "L", "R", "R", "R"]
-    total_w = sum(col_widths)
+    is_sale = filename_prefix == "sale_details"
+    col_widths = [22, 22, 42, 46, 18, 18, 22]
+    headers = (
+        ["SaleNo", "SaleDate", "SaleParty", "Item", "Qty", "Rate", "Item Amt"]
+        if is_sale
+        else ["PurNo", "PurDate", "PurParty", "Item", "Qty", "Rate", "Item Amt"]
+    )
+    aligns = ["L", "C", "L", "L", "R", "R", "R"]
 
-    # Group rows by (bill_date, bill_no, party_name) preserving order
-    bills: dict[tuple[str, str, str], list[dict]] = {}
-    for r in data.get("rows", []):
-        key = (
-            str(r.get("bill_date", "")),
-            str(r.get("bill_no", "")),
-            str(r.get("party_name", "")),
-        )
-        bills.setdefault(key, []).append(r)
-
-    def _draw_bill_header(bill_date: str, bill_no: str, party_name: str, continued: bool = False):
-        pdf.set_font("Helvetica", "B", 8.5)
-        pdf.set_fill_color(220, 230, 242)
-        suffix = " (cont.)" if continued else ""
-        header_text = f"Date: {_fmt_date(bill_date)}  |  Bill No: {bill_no}  |  Party: {party_name}{suffix}"
-        pdf.cell(total_w, 6.5, header_text, border=1, new_x="LMARGIN", new_y="NEXT", align="L", fill=True)
-
+    def _draw_table_header():
         pdf.set_font("Helvetica", "B", 8.0)
         pdf.set_fill_color(238, 242, 247)
+        pdf.set_text_color(0, 0, 0)
         for w, h, a in zip(col_widths, headers, aligns):
             pdf.cell(w, 6.0, h, border=1, align=a, fill=True)
         pdf.ln()
 
-    for (bill_date, bill_no, party_name), items in bills.items():
-        if pdf.get_y() > 260:
-            pdf.add_page()
-        _draw_bill_header(bill_date, bill_no, party_name)
-        pdf.set_font("Helvetica", "", 8.0)
+    _draw_table_header()
 
-        for idx, r in enumerate(items, start=1):
+    # Group rows by party_name, then by item_name
+    parties: dict[str, dict[str, list[dict]]] = {}
+    for r in data.get("rows", []):
+        p_name = str(r.get("party_name", ""))
+        i_name = str(r.get("item_name", ""))
+        parties.setdefault(p_name, {}).setdefault(i_name, []).append(r)
+
+    grand_qty = 0.0
+    grand_amt = 0.0
+
+    for p_name, items_map in parties.items():
+        party_qty = 0.0
+        party_amt = 0.0
+        for i_name, item_rows in items_map.items():
+            item_qty = 0.0
+            item_amt = 0.0
+            for r in item_rows:
+                if pdf.get_y() > 272:
+                    pdf.add_page()
+                    _draw_table_header()
+                q_val = float(r.get("qty", 0) or 0)
+                a_val = float(r.get("amount", 0) or 0)
+                item_qty += q_val
+                item_amt += a_val
+
+                pdf.set_font("Helvetica", "", 8.0)
+                pdf.set_text_color(0, 0, 0)
+                vals = [
+                    str(r.get("bill_no", ""))[:12],
+                    _fmt_date(str(r.get("bill_date", ""))),
+                    p_name[:24],
+                    i_name[:26],
+                    f"{q_val:.2f}",
+                    str(r.get("rate", "0.00")),
+                    f"{a_val:.2f}",
+                ]
+                for w, v, a in zip(col_widths, vals, aligns):
+                    pdf.cell(w, 5.6, v, border=1, align=a)
+                pdf.ln()
+
+            party_qty += item_qty
+            party_amt += item_amt
+
             if pdf.get_y() > 272:
                 pdf.add_page()
-                _draw_bill_header(bill_date, bill_no, party_name, continued=True)
-                pdf.set_font("Helvetica", "", 8.0)
-
-            vals = [
-                str(idx),
-                str(r.get("item_name", ""))[:58],
-                str(r.get("qty", "0.00")),
-                str(r.get("rate", "0.00")),
-                str(r.get("amount", "0.00")),
-            ]
-            for w, v, a in zip(col_widths, vals, aligns):
-                pdf.cell(w, 5.8, v, border=1, align=a)
+                _draw_table_header()
+            pdf.set_font("Helvetica", "B", 8.0)
+            pdf.set_text_color(0, 0, 180)
+            pdf.cell(sum(col_widths[:4]), 5.8, f"Item Total {i_name}"[:58], border=1, align="R")
+            pdf.cell(col_widths[4], 5.8, f"{item_qty:.2f}", border=1, align="R")
+            pdf.cell(col_widths[5], 5.8, "", border=1, align="R")
+            pdf.cell(col_widths[6], 5.8, f"{item_amt:.2f}", border=1, align="R")
             pdf.ln()
-        pdf.ln(3)
 
-    if pdf.get_y() > 258:
-        pdf.add_page()
+        grand_qty += party_qty
+        grand_amt += party_amt
 
-    label_w = sum(col_widths[:4])
-    val_w = col_widths[4]
-    pdf.set_font("Helvetica", "B", 8.5)
-    pdf.set_fill_color(240, 243, 247)
-    for label, val in [
-        ("Sub Total", str(data.get("total_amount", "0.00"))),
-        ("Adj.", str(data.get("total_adj", "0.00"))),
-        ("Net Total", str(data.get("net_total", "0.00"))),
-    ]:
-        pdf.cell(label_w, 6.2, label, border=1, align="R", fill=True)
-        pdf.cell(val_w, 6.2, val, border=1, align="R", fill=True)
+        if pdf.get_y() > 272:
+            pdf.add_page()
+            _draw_table_header()
+        pdf.set_font("Helvetica", "B", 8.0)
+        pdf.set_text_color(180, 0, 0)
+        pdf.cell(sum(col_widths[:4]), 6.0, f"Party Total {p_name}"[:58], border=1, align="R")
+        pdf.cell(col_widths[4], 6.0, f"{party_qty:.2f}", border=1, align="R")
+        pdf.cell(col_widths[5], 6.0, "", border=1, align="R")
+        pdf.cell(col_widths[6], 6.0, f"{party_amt:.2f}", border=1, align="R")
         pdf.ln()
+
+    if pdf.get_y() > 268:
+        pdf.add_page()
+        _draw_table_header()
+    pdf.set_font("Helvetica", "B", 8.5)
+    pdf.set_text_color(0, 0, 0)
+    pdf.set_fill_color(240, 243, 247)
+    pdf.cell(sum(col_widths[:4]), 6.2, "Grand Total", border=1, align="R", fill=True)
+    pdf.cell(col_widths[4], 6.2, f"{grand_qty:.2f}", border=1, align="R", fill=True)
+    pdf.cell(col_widths[5], 6.2, "", border=1, align="R", fill=True)
+    pdf.cell(col_widths[6], 6.2, f"{grand_amt:.2f}", border=1, align="R", fill=True)
+    pdf.ln()
 
     pdf.output(str(output_path))
     return output_path

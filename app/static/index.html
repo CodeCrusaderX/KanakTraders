@@ -39,15 +39,10 @@
           <button type="button" class="nav-btn" data-view="party">Party</button>
         </div>
       </div>
-      <div class="nav-dropdown">
-        <button type="button" class="nav-drop-btn">Entry &#9662;</button>
-        <div class="nav-drop-menu">
-          <button type="button" class="nav-btn" data-view="sale">Sale</button>
-          <button type="button" class="nav-btn" data-view="purchase">Purchase</button>
-          <button type="button" class="nav-btn" data-view="receipt">Receipt Entry</button>
-          <button type="button" class="nav-btn" data-view="payment">Payment Entry</button>
-        </div>
-      </div>
+      <button type="button" class="nav-btn" data-view="sale">Sale</button>
+      <button type="button" class="nav-btn" data-view="purchase">Purchase</button>
+      <button type="button" class="nav-btn" data-view="receipt">Receipt</button>
+      <button type="button" class="nav-btn" data-view="payment">Payment</button>
       <div class="nav-dropdown">
         <button type="button" class="nav-drop-btn">Report &#9662;</button>
         <div class="nav-drop-menu">
@@ -406,21 +401,39 @@
     <section id="view-sale-detail" class="view-panel">
       <div class="panel-title">Sale Detail</div>
       <div class="filter-bar">
-        <div class="filter-field" style="width: 130px;">
+        <div class="report-modes" style="width: 100%; display: flex; flex-wrap: wrap; gap: 14px; margin-bottom: 4px;">
+          <label class="radio-opt">
+            <input type="radio" name="sd-mode" value="complete" /> Complete Sales Report
+          </label>
+          <label class="radio-opt">
+            <input type="radio" name="sd-mode" value="date_party" /> Date Wise Party Wise Sales
+          </label>
+          <label class="radio-opt">
+            <input type="radio" name="sd-mode" value="date_item" /> Date Wise Item Wise Sales
+          </label>
+          <label class="radio-opt">
+            <input type="radio" name="sd-mode" value="date_party_item" checked /> Date Wise Party Wise Item Wise Sales
+          </label>
+        </div>
+        <div class="filter-field" style="width: 120px;">
           <label for="sd-bill-no">Bill No.</label>
           <input type="text" id="sd-bill-no" placeholder="All bills" />
         </div>
         <div class="filter-field">
-          <label for="sd-date-from">From Date</label>
+          <label for="sd-date-from">Start Date</label>
           <input type="date" id="sd-date-from" />
         </div>
         <div class="filter-field">
-          <label for="sd-date-to">To Date</label>
+          <label for="sd-date-to">End Date</label>
           <input type="date" id="sd-date-to" />
         </div>
-        <div class="filter-field" style="min-width: 220px;">
+        <div class="filter-field" style="min-width: 200px;">
           <label for="sd-party">Party</label>
           <select id="sd-party"></select>
+        </div>
+        <div class="filter-field" style="min-width: 200px;">
+          <label for="sd-item">Item</label>
+          <select id="sd-item"></select>
         </div>
         <button class="btn-action btn-primary" id="sd-view">View</button>
         <button class="btn-action btn-success" id="sd-print">Print PDF</button>
@@ -430,14 +443,13 @@
         <table>
           <thead>
             <tr>
-              <th style="width: 55px;">S.No</th>
-              <th style="width: 105px;">Date</th>
-              <th style="width: 110px;">Bill No.</th>
-              <th>Party</th>
+              <th style="width: 100px;">SaleNo</th>
+              <th style="width: 105px;">SaleDate</th>
+              <th>SaleParty</th>
               <th>Item</th>
-              <th style="width: 85px;">Qty.</th>
+              <th style="width: 85px;">Qty</th>
               <th style="width: 95px;">Rate</th>
-              <th style="width: 110px;">Amount</th>
+              <th style="width: 110px;">Item Amt</th>
             </tr>
           </thead>
           <tbody id="sd-body"></tbody>
@@ -600,21 +612,39 @@
     <section id="view-purchase-detail" class="view-panel">
       <div class="panel-title">Purchase Detail</div>
       <div class="filter-bar">
-        <div class="filter-field" style="width: 130px;">
+        <div class="report-modes" style="width: 100%; display: flex; flex-wrap: wrap; gap: 14px; margin-bottom: 4px;">
+          <label class="radio-opt">
+            <input type="radio" name="pd-mode" value="complete" /> Complete Purchase Report
+          </label>
+          <label class="radio-opt">
+            <input type="radio" name="pd-mode" value="date_party" /> Date Wise Party Wise Purchase
+          </label>
+          <label class="radio-opt">
+            <input type="radio" name="pd-mode" value="date_item" /> Date Wise Item Wise Purchase
+          </label>
+          <label class="radio-opt">
+            <input type="radio" name="pd-mode" value="date_party_item" checked /> Date Wise Party Wise Item Wise Purchase
+          </label>
+        </div>
+        <div class="filter-field" style="width: 120px;">
           <label for="pd-bill-no">Bill No.</label>
           <input type="text" id="pd-bill-no" placeholder="All bills" />
         </div>
         <div class="filter-field">
-          <label for="pd-date-from">From Date</label>
+          <label for="pd-date-from">Start Date</label>
           <input type="date" id="pd-date-from" />
         </div>
         <div class="filter-field">
-          <label for="pd-date-to">To Date</label>
+          <label for="pd-date-to">End Date</label>
           <input type="date" id="pd-date-to" />
         </div>
-        <div class="filter-field" style="min-width: 220px;">
+        <div class="filter-field" style="min-width: 200px;">
           <label for="pd-party">Party</label>
           <select id="pd-party"></select>
+        </div>
+        <div class="filter-field" style="min-width: 200px;">
+          <label for="pd-item">Item</label>
+          <select id="pd-item"></select>
         </div>
         <button class="btn-action btn-primary" id="pd-view">View</button>
         <button class="btn-action btn-success" id="pd-print">Print PDF</button>
@@ -624,14 +654,13 @@
         <table>
           <thead>
             <tr>
-              <th style="width: 55px;">S.No</th>
-              <th style="width: 105px;">Date</th>
-              <th style="width: 110px;">Bill No.</th>
-              <th>Party</th>
+              <th style="width: 100px;">PurNo</th>
+              <th style="width: 105px;">PurDate</th>
+              <th>PurParty</th>
               <th>Item</th>
-              <th style="width: 85px;">Qty.</th>
+              <th style="width: 85px;">Qty</th>
               <th style="width: 95px;">Rate</th>
-              <th style="width: 110px;">Amount</th>
+              <th style="width: 110px;">Item Amt</th>
             </tr>
           </thead>
           <tbody id="pd-body"></tbody>
