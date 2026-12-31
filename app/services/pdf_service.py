@@ -153,7 +153,6 @@ def _generate_tx_details_pdf(data: dict, title: str, filename_prefix: str) -> Pa
     REPORTS_DIR.mkdir(parents=True, exist_ok=True)
     output_path = REPORTS_DIR / f"{filename_prefix}_{uuid.uuid4().hex[:8]}.pdf"
     pdf = _new_full_a4_pdf()
-    pdf.add_page()
 
     pdf.set_font("Helvetica", "B", 13.0)
     pdf.cell(0, 7, f"Kanak Traders - {title}", new_x="LMARGIN", new_y="NEXT", align="C")
@@ -344,7 +343,6 @@ def _generate_tx_details_pdf(data: dict, title: str, filename_prefix: str) -> Pa
     REPORTS_DIR.mkdir(parents=True, exist_ok=True)
     output_path = REPORTS_DIR / f"{filename_prefix}_{uuid.uuid4().hex[:8]}.pdf"
     pdf = _new_full_a4_pdf()
-    pdf.add_page()
 
     pdf.set_font("Helvetica", "B", 13.0)
     pdf.cell(0, 7, f"Kanak Traders - {title}", new_x="LMARGIN", new_y="NEXT", align="C")
@@ -546,7 +544,6 @@ def _generate_tx_details_pdf(data: dict, title: str, filename_prefix: str) -> Pa
     REPORTS_DIR.mkdir(parents=True, exist_ok=True)
     output_path = REPORTS_DIR / f"{filename_prefix}_{uuid.uuid4().hex[:8]}.pdf"
     pdf = _new_full_a4_pdf()
-    pdf.add_page()
 
     pdf.set_font("Helvetica", "B", 13.0)
     pdf.cell(0, 7, f"Kanak Traders - {title}", new_x="LMARGIN", new_y="NEXT", align="C")
@@ -723,7 +720,6 @@ def _generate_tx_details_pdf(data: dict, title: str, filename_prefix: str) -> Pa
     REPORTS_DIR.mkdir(parents=True, exist_ok=True)
     output_path = REPORTS_DIR / f"{filename_prefix}_{uuid.uuid4().hex[:8]}.pdf"
     pdf = _new_full_a4_pdf()
-    pdf.add_page()
 
     pdf.set_font("Helvetica", "B", 13.0)
     pdf.cell(0, 7, f"Kanak Traders - {title}", new_x="LMARGIN", new_y="NEXT", align="C")
@@ -933,7 +929,6 @@ def _generate_tx_details_pdf(data: dict, title: str, filename_prefix: str) -> Pa
     REPORTS_DIR.mkdir(parents=True, exist_ok=True)
     output_path = REPORTS_DIR / f"{filename_prefix}_{uuid.uuid4().hex[:8]}.pdf"
     pdf = _new_full_a4_pdf()
-    pdf.add_page()
 
     pdf.set_font("Helvetica", "B", 13.0)
     pdf.cell(0, 7, f"Kanak Traders - {title}", new_x="LMARGIN", new_y="NEXT", align="C")
@@ -1119,7 +1114,6 @@ def _generate_tx_details_pdf(data: dict, title: str, filename_prefix: str) -> Pa
     REPORTS_DIR.mkdir(parents=True, exist_ok=True)
     output_path = REPORTS_DIR / f"{filename_prefix}_{uuid.uuid4().hex[:8]}.pdf"
     pdf = _new_full_a4_pdf()
-    pdf.add_page()
 
     pdf.set_font("Helvetica", "B", 13.0)
     pdf.cell(0, 7, f"Kanak Traders - {title}", new_x="LMARGIN", new_y="NEXT", align="C")
@@ -1304,7 +1298,6 @@ def _generate_tx_details_pdf(data: dict, title: str, filename_prefix: str) -> Pa
     REPORTS_DIR.mkdir(parents=True, exist_ok=True)
     output_path = REPORTS_DIR / f"{filename_prefix}_{uuid.uuid4().hex[:8]}.pdf"
     pdf = _new_full_a4_pdf()
-    pdf.add_page()
 
     pdf.set_font("Helvetica", "B", 13.0)
     pdf.cell(0, 7, f"Kanak Traders - {title}", new_x="LMARGIN", new_y="NEXT", align="C")
@@ -1528,7 +1521,6 @@ def _generate_tx_details_pdf(data: dict, title: str, filename_prefix: str) -> Pa
     REPORTS_DIR.mkdir(parents=True, exist_ok=True)
     output_path = REPORTS_DIR / f"{filename_prefix}_{uuid.uuid4().hex[:8]}.pdf"
     pdf = _new_full_a4_pdf()
-    pdf.add_page()
 
     pdf.set_font("Helvetica", "B", 13.0)
     pdf.cell(0, 7, f"Kanak Traders - {title}", new_x="LMARGIN", new_y="NEXT", align="C")
@@ -1717,7 +1709,6 @@ def _generate_tx_details_pdf(data: dict, title: str, filename_prefix: str) -> Pa
     REPORTS_DIR.mkdir(parents=True, exist_ok=True)
     output_path = REPORTS_DIR / f"{filename_prefix}_{uuid.uuid4().hex[:8]}.pdf"
     pdf = _new_full_a4_pdf()
-    pdf.add_page()
 
     pdf.set_font("Helvetica", "B", 13.0)
     pdf.cell(0, 7, f"Kanak Traders - {title}", new_x="LMARGIN", new_y="NEXT", align="C")
