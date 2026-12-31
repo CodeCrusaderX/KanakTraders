@@ -9,13 +9,13 @@ A dual-mode (Cloud Web + Offline Windows `.exe`) accounting, inventory, billing,
   - **Category**: Alphabetical list, case-insensitive uniqueness, delete protection.
   - **Item**: Linked to Category, Sale Rate, Opening Stock, Remark, alphabetical list.
   - **Party**: Address (2 lines), City, State, Mobile No., Opening Debit & Opening Credit, Remark, alphabetical list.
-- **Entries (`Entry ▾`)**:
+- **Entries (Direct Top-Level Tabs: `Sale` | `Purchase` | `Receipt` | `Payment`)**:
   - **Sale**: Auto-numbered (`1, 2, 3...`), sticky working date, searchable Party & Item dropdowns, live `Old Balance` & `Grand Total`, keyboard-first `Enter` flow, `D.Challan` (no rates) & `Rate Bill` (with rates, Old Balance & Grand Total) 1/4th A4 direct printing, and **WhatsApp Rate Bill PDF** sending via Meta Cloud API.
   - **Purchase**: Same fast entry flow, auto-numbered, `Enter` to load past bills.
   - **Receipt Entry & Payment Entry**: Horizontal voucher layout with live **Current Bal**, auto-reset after Save, and 1/4th A4 voucher PDFs.
 - **Reports (`Report ▾`)**:
   - **Sale Report & Purchase Report** (`DateWise`, `PartyWise`, `DateWisePartyWise` + Full A4 PDF).
-  - **Sale Detail & Purchase Detail** (item-level view, clickable `Bill No.` drill-down from reports, grouped bill boxes in Full A4 PDF).
+  - **Sale Detail & Purchase Detail** (4 radio modes: `Complete`, `Date Wise Party Wise`, `Date Wise Item Wise`, `Date Wise Party Wise Item Wise`; Party & Item filters; clickable `Bill No.` drill-down; grouped **Party → Item** layout with blue `Item Total`, red `Party Total`, and `Grand Total` in web & Full A4 PDF).
   - **Party Statement** (1/4th A4 PDF, `No. | Date | Type | Remark | Debit | Credit | Balance`, rounded to whole rupees, `Page 1`, `Page 2`, ...).
   - **All Party Balance** (includes zero-balance parties, `High to Low` / `Low to High` sorting, Full A4 PDF).
   - **Item Statement** (1/4th A4 PDF) & **All Item Stock** (Category filter, Category Subtotals, `High to Low` / `Low to High` sorting, Full A4 PDF).
